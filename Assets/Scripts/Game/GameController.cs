@@ -48,22 +48,85 @@ namespace Mahjong
             background = new GameObject("Background").AddComponent<SpriteRenderer>();
             background.sprite = TileArt.UI("bg");
             background.sortingOrder = -32000;
+            AudioManager.Ensure();
             ui = GameUI.Create(this);
-            OpenMenu();
+            ShowMainMenu();
         }
 
         // ---------------- flow ----------------
-        public void OpenMenu()
+        void EnterMenus()
         {
             InLevel = false;
             CancelInvoke();
+            StopAllCoroutines();
             ui.HidePanel();
+            ui.HideBanner();
             ui.ShowHud(false);
             boardRoot.gameObject.SetActive(false);
             cam.orthographicSize = 5f;
             cam.transform.position = new Vector3(0, 0, -10);
             FitBackground();
+        }
+
+        public void ShowMainMenu()
+        {
+            EnterMenus();
+            ui.ShowMainMenu(ContinueLevel, AllCleared, TotalStars, LevelDatabase.Count * 3);
+        }
+
+        public void ShowLevels()
+        {
+            EnterMenus();
             ui.ShowLevelSelect(Unlocked, StarsOf);
+        }
+
+        /// <summary>Kept for older callers: opens the level list.</summary>
+        public void OpenMenu() => ShowLevels();
+
+        public void PlayContinue()
+        {
+            int n = ContinueLevel;
+            if (PlayerPrefs.GetInt("tutorial_seen", 0) == 0)
+            {
+                PlayerPrefs.SetInt("tutorial_seen", 1); PlayerPrefs.Save();
+                ui.ShowHowTo(() => StartLevel(n));
+                return;
+            }
+            StartLevel(n);
+        }
+
+        public void Pause()
+        {
+            if (!InLevel || finished) return;
+            CancelArmed();
+            ui.ShowPanel("Paused", "Level " + level.Number + " · " + LevelDatabase.Chapters[level.Chapter].Name, -1,
+                ("Resume", () => ui.HidePanel(), true),
+                ("Restart", () => StartLevel(level.Number), true),
+                ("Settings", () => OpenSettings(), true),
+                ("Levels", ShowLevels, true),
+                ("Main menu", ShowMainMenu, true));
+        }
+
+        public void OpenSettings()
+        {
+            if (InLevel && !finished) ui.ShowSettings(Pause);
+            else ui.ShowSettings(ui.HidePanel);
+        }
+
+        static int ContinueLevel
+        {
+            get
+            {
+                for (int n = 1; n <= LevelDatabase.Count; n++) if (StarsOf(n) == 0) return Mathf.Min(n, Unlocked);
+                return 1;
+            }
+        }
+
+        static bool AllCleared => StarsOf(LevelDatabase.Count) > 0;
+
+        static int TotalStars
+        {
+            get { int t = 0; for (int n = 1; n <= LevelDatabase.Count; n++) t += StarsOf(n); return t; }
         }
 
         public void RestartLevel() { if (level != null) StartLevel(level.Number); }
@@ -80,7 +143,7 @@ namespace Mahjong
             ui.HideBanner();
             BuildViews();
             InLevel = true;
-            ui.HideLevelSelect();
+            ui.HideMenus();
             ui.HidePanel();
             ui.ShowHud(true);
             boardRoot.gameObject.SetActive(true);
@@ -199,31 +262,32 @@ namespace Mahjong
                         bombCenter = i;
                         bombPreview = state.BombTargets(i);
                         ui.ShowBanner(Ability.Bomb, "Tap again to detonate (" + bombPreview.Count + " tiles)");
+                        AudioManager.Play(Sfx.Tap);
                         Refresh();
                         return;
                     }
                     Vector3 at = boardPos[i];
                     CancelArmed();
-                    Apply(state.Bomb(i), at);
+                    if (Apply(state.Bomb(i), at)) { AudioManager.Play(Sfx.Bomb, 0f); AudioManager.Vibrate(); }
                     return;
                 case Ability.Seeker:
                     CancelArmed();
-                    Apply(state.Seek(i), null);
+                    if (Apply(state.Seek(i), null)) AudioManager.Play(Sfx.Seeker);
                     return;
                 case Ability.Wild:
-                    if (!board.IsFree(i)) { views[i].Shake(); return; }
+                    if (!board.IsFree(i)) { views[i].Shake(); AudioManager.Play(Sfx.Blocked); return; }
                     if (wildFirst < 0) { wildFirst = i; ui.ShowBanner(Ability.Wild, "Now tap any other free tile"); Refresh(); return; }
                     if (wildFirst == i) { wildFirst = -1; ui.ShowBanner(Ability.Wild, "Tap any two free tiles"); Refresh(); return; }
                     int first = wildFirst;
                     CancelArmed();
-                    Apply(state.Wild(first, i), null);
+                    if (Apply(state.Wild(first, i), null)) AudioManager.Play(Sfx.Wild);
                     return;
             }
 
-            if (!board.IsFree(i)) { views[i].Shake(); return; }
-            if (selected < 0 || selected == i) { selected = selected == i ? -1 : i; Refresh(); return; }
-            if (board.Kinds[selected] == board.Kinds[i]) { int a = selected; selected = -1; Apply(state.Match(a, i), null); }
-            else { selected = i; Refresh(); }
+            if (!board.IsFree(i)) { views[i].Shake(); AudioManager.Play(Sfx.Blocked); return; }
+            if (selected < 0 || selected == i) { selected = selected == i ? -1 : i; AudioManager.Play(Sfx.Tap, 0.06f); Refresh(); return; }
+            if (board.Kinds[selected] == board.Kinds[i]) { int a = selected; selected = -1; if (Apply(state.Match(a, i), null)) AudioManager.Play(Sfx.Match, 0.05f); }
+            else { selected = i; AudioManager.Play(Sfx.Tap, 0.06f); Refresh(); }
         }
 
         bool Apply(ActionResult r, Vector3? blastAt)
@@ -243,11 +307,14 @@ namespace Mahjong
                 ui.Toast("+1 " + GameState.AbilityNames[(int)g] + "!", 1.6f);
                 ui.Punch(g);
             }
+            if (r.Granted.Count > 0) Invoke(nameof(PlayEarn), 0.25f);
             selected = -1;
             Refresh();
             AfterAction();
             return true;
         }
+
+        void PlayEarn() => AudioManager.Play(Sfx.Earn, 0f);
 
         void AfterAction()
         {
@@ -272,10 +339,10 @@ namespace Mahjong
             selected = -1;
             switch (a)
             {
-                case Ability.Bomb: armed = a; ui.ShowBanner(a, "Tap where to drop the Bomb"); break;
-                case Ability.Seeker: armed = a; ui.ShowBanner(a, "Tap any tile, even a buried one"); break;
-                case Ability.Wild: armed = a; ui.ShowBanner(a, "Tap any two free tiles"); break;
-                case Ability.Sweep: Apply(state.Sweep(), null); return;
+                case Ability.Bomb: armed = a; ui.ShowBanner(a, "Tap where to drop the Bomb"); AudioManager.Play(Sfx.Arm); break;
+                case Ability.Seeker: armed = a; ui.ShowBanner(a, "Tap any tile, even a buried one"); AudioManager.Play(Sfx.Arm); break;
+                case Ability.Wild: armed = a; ui.ShowBanner(a, "Tap any two free tiles"); AudioManager.Play(Sfx.Arm); break;
+                case Ability.Sweep: if (Apply(state.Sweep(), null)) AudioManager.Play(Sfx.Sweep); return;
             }
             Refresh();
         }
@@ -289,8 +356,8 @@ namespace Mahjong
             if (state != null && InLevel) Refresh();
         }
 
-        public void UseShuffle() { if (InLevel && !finished) { ui.HidePanel(); CancelArmed(); Apply(state.Shuffle(), null); } }
-        public void UseUndo() { if (InLevel && !finished) { ui.HidePanel(); CancelArmed(); Apply(state.Undo(), null); } }
+        public void UseShuffle() { if (InLevel && !finished) { ui.HidePanel(); CancelArmed(); if (Apply(state.Shuffle(), null)) AudioManager.Play(Sfx.Shuffle); } }
+        public void UseUndo() { if (InLevel && !finished) { ui.HidePanel(); CancelArmed(); if (Apply(state.Undo(), null)) AudioManager.Play(Sfx.Undo); } }
 
         // ---------------- end states ----------------
         void Win()
@@ -302,25 +369,42 @@ namespace Mahjong
             if (lastStars > StarsOf(n)) PlayerPrefs.SetInt("stars_" + n, lastStars);
             if (n + 1 > Unlocked) PlayerPrefs.SetInt("unlocked", Mathf.Min(n + 1, LevelDatabase.Count));
             PlayerPrefs.Save();
-            Invoke(nameof(ShowWin), 0.4f);
+            AudioManager.Duck(4f);
+            Invoke(nameof(PlayWin), 0.25f);
+            Invoke(nameof(ShowWin), 0.6f);
         }
+
+        void PlayWin() { AudioManager.Play(Sfx.Win, 0f); AudioManager.Vibrate(); }
 
         void ShowWin()
         {
             int n = level.Number;
             bool hasNext = n < LevelDatabase.Count;
-            ui.ShowPanel(hasNext ? "Level cleared!" : "All levels cleared!", "Finished with " + state.MovesLeft + " moves to spare.", lastStars,
-                ("Next level", () => StartLevel(n + 1), hasNext),
-                ("Replay", () => StartLevel(n), true),
-                ("Levels", OpenMenu, true));
+            var ch = LevelDatabase.Chapters[level.Chapter];
+            string title = !hasNext ? "All levels cleared!" : n == ch.Last ? "Chapter complete!" : "Level cleared!";
+            string body = !hasNext ? "You conquered the Imperial Palace." :
+                n == ch.Last ? "Next: " + LevelDatabase.Chapters[level.Chapter + 1].Name :
+                "Finished with " + state.MovesLeft + (state.MovesLeft == 1 ? " move" : " moves") + " to spare.";
+            if (hasNext)
+                ui.ShowPanel(title, body, lastStars,
+                    ("Next level", () => StartLevel(n + 1), true),
+                    ("Replay", () => StartLevel(n), true),
+                    ("Levels", ShowLevels, true));
+            else
+                ui.ShowPanel(title, body, lastStars,
+                    ("Main menu", ShowMainMenu, true),
+                    ("Replay", () => StartLevel(n), true),
+                    ("Levels", ShowLevels, true));
         }
 
         void Lose(string title, string body)
         {
             finished = true;
+            AudioManager.Duck(3f);
+            AudioManager.Play(Sfx.Lose, 0f);
             ui.ShowPanel(title, body, -1,
                 ("Try again", () => StartLevel(level.Number), true),
-                ("Levels", OpenMenu, true));
+                ("Levels", ShowLevels, true));
         }
 
         void Stuck()
@@ -417,8 +501,16 @@ namespace Mahjong
 
         public void ResetProgress()
         {
-            PlayerPrefs.DeleteAll();
-            OpenMenu();
+            ui.ShowPanel("Reset progress?", "All stars and unlocked levels will be cleared.", -1,
+                ("Keep my progress", () => ui.HidePanel(), true),
+                ("Reset", () =>
+                {
+                    PlayerPrefs.DeleteKey("unlocked");
+                    PlayerPrefs.DeleteKey("tutorial_seen");
+                    for (int n = 1; n <= LevelDatabase.Count; n++) PlayerPrefs.DeleteKey("stars_" + n);
+                    PlayerPrefs.Save();
+                    ShowMainMenu();
+                }, true));
         }
     }
 }

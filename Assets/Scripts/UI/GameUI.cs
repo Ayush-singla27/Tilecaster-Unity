@@ -20,7 +20,9 @@ namespace Mahjong
         public static Color Hex(string h) { ColorUtility.TryParseHtmlString(h, out var c); return c; }
 
         GameController game;
-        RectTransform safe, hud, levelSelect, panel, grid, toast, banner;
+        RectTransform safe, hud, levelSelect, mainMenu, panel, toast, banner, scrollContent;
+        ScrollRect scroll;
+        Text menuPlayText, menuStarsText, levelsStarsText;
         Text levelText, movesText, toastText, bannerText;
         Image barFill, bannerIcon, bannerBg;
         CanvasGroup toastGroup;
@@ -63,6 +65,7 @@ namespace Mahjong
                 new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
 
             safe = Stretch("Safe", transform);
+            BuildMainMenu();
             BuildLevelSelect();
             BuildHud();
             BuildPanel();
@@ -91,7 +94,7 @@ namespace Mahjong
             var top = Rect("TopBar", hud, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -18), new Vector2(-32, 84));
             Img(top, "hud_panel", Color.white, true, true);
             var menu = Rect("Menu", top, V(0, 0.5f), V(0, 0.5f), V(0.5f, 0.5f), V(37, 0), V(46, 46));
-            Img(menu, "hud_menu"); Clickable(menu, () => game.OpenMenu());
+            Img(menu, "hud_menu"); Clickable(menu, () => game.Pause());
             var restart = Rect("Restart", top, V(1, 0.5f), V(1, 0.5f), V(0.5f, 0.5f), V(-37, 0), V(46, 46));
             Img(restart, "hud_restart"); Clickable(restart, () => game.RestartLevel());
             levelText = Label(top, "L E V E L  1", TileArt.CinzelSemi, 11, Gold, V(0.5f, 1), V(0, -17), V(220, 16));
@@ -250,7 +253,7 @@ namespace Mahjong
             rt.localScale = Vector3.one;
         }
 
-        // ================= panel =================
+        // ================= panels =================
         void BuildPanel()
         {
             panel = Stretch("Panel", safe);
@@ -261,21 +264,52 @@ namespace Mahjong
 
         public bool PanelOpen => panel.gameObject.activeSelf;
 
-        public void ShowPanel(string title, string body, int stars, params (string label, Action action, bool enabled)[] buttons)
+        RectTransform OpenCard(float w, float h)
         {
             foreach (Transform c in panel) Destroy(c.gameObject);
             panel.gameObject.SetActive(true);
             panel.SetAsLastSibling();
-            float h = 160 + (stars >= 0 ? 84 : 0) + buttons.Length * 62;
-            var card = Rect("Card", panel, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), Vector2.zero, V(320, h));
+            var card = Rect("Card", panel, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), Vector2.zero, V(w, h));
             Img(card, "panel_card", Color.white, true, true);
-            float y = -44;
+            StartCoroutine(PopIn(card));
+            return card;
+        }
+
+        IEnumerator PopIn(RectTransform rt)
+        {
+            const float dur = 0.22f;
+            for (float t = 0; t < dur; t += Time.unscaledDeltaTime)
+            {
+                float k = t / dur;
+                rt.localScale = Vector3.one * (0.86f + 0.14f * (1 - (1 - k) * (1 - k)) + 0.04f * Mathf.Sin(k * Mathf.PI));
+                yield return null;
+            }
+            rt.localScale = Vector3.one;
+        }
+
+        float Title(RectTransform card, string title, float y)
+        {
             Label(card, title.ToUpperInvariant(), TileArt.CinzelBold, 24, GoldTitle, V(0.5f, 1), V(0, y), V(300, 34));
-            y -= 28;
-            Img(Rect("Ornament", card, V(0.5f, 1), V(0.5f, 1), V(0.5f, 0.5f), V(0, y), V(200, 13)), "ornament");
-            y -= 32;
+            Img(Rect("Ornament", card, V(0.5f, 1), V(0.5f, 1), V(0.5f, 0.5f), V(0, y - 28), V(200, 13)), "ornament");
+            return y - 28;
+        }
+
+        void PanelButton(RectTransform card, string label, bool primary, float y, Action action, bool enabled = true, float width = 240)
+        {
+            var r = Rect("Button", card, V(0.5f, 1), V(0.5f, 1), V(0.5f, 0.5f), V(0, y), V(width, 48));
+            var img = Img(r, primary ? "btn_gold" : "btn_dark", Color.white, true, true);
+            var t = Label(r, label, primary ? TileArt.CinzelBold : TileArt.CinzelSemi, primary ? 16 : 14, primary ? Ink : GoldLight, V(0.5f, 0.5f), V(0, 1), V(width, 48));
+            if (enabled) Clickable(r, action);
+            else { img.color = new Color(1, 1, 1, 0.35f); t.color = new Color(t.color.r, t.color.g, t.color.b, 0.45f); }
+        }
+
+        public void ShowPanel(string title, string body, int stars, params (string label, Action action, bool enabled)[] buttons)
+        {
+            float h = 160 + (stars >= 0 ? 84 : 0) + buttons.Length * 60;
+            var card = OpenCard(320, h);
+            float y = Title(card, title, -44) - 32;
             var b = Label(card, body, TileArt.InterSemi, 14, Muted, V(0.5f, 1), V(0, y), V(280, 40));
-            b.lineSpacing = 1.1f;
+            b.horizontalOverflow = HorizontalWrapMode.Wrap;
             y -= 34;
             if (stars >= 0)
             {
@@ -284,58 +318,285 @@ namespace Mahjong
                     float size = i == 1 ? 62 : 50;
                     var st = Rect("Star", card, V(0.5f, 1), V(0.5f, 1), V(0.5f, 0.5f), V((i - 1) * 64, y - 30 + (i == 1 ? 6 : 0)), V(size, size));
                     Img(st, i < stars ? "star_full" : "star_empty");
+                    if (i < stars) StartCoroutine(StarPop(st, 0.25f + i * 0.22f));
                 }
                 y -= 84;
             }
             for (int i = 0; i < buttons.Length; i++)
             {
-                var bt = buttons[i];
-                bool primary = i == 0;
-                var r = Rect("Button", card, V(0.5f, 1), V(0.5f, 1), V(0.5f, 0.5f), V(0, y - 28), V(240, 50));
-                var img = Img(r, primary ? "btn_gold" : "btn_dark", Color.white, true, true);
-                var t = Label(r, bt.label, primary ? TileArt.CinzelBold : TileArt.CinzelSemi, primary ? 16 : 14, primary ? Ink : GoldLight, V(0.5f, 0.5f), V(0, 1), V(240, 50));
-                if (bt.enabled) Clickable(r, bt.action);
-                else { img.color = new Color(1, 1, 1, 0.35f); t.color = new Color(t.color.r, t.color.g, t.color.b, 0.45f); }
-                y -= 62;
+                PanelButton(card, buttons[i].label, i == 0, y - 26, buttons[i].action, buttons[i].enabled);
+                y -= 60;
             }
         }
 
+        IEnumerator StarPop(RectTransform rt, float delay)
+        {
+            rt.localScale = Vector3.zero;
+            for (float t = 0; t < delay; t += Time.unscaledDeltaTime) yield return null;
+            AudioManager.Play(Sfx.Star, 0f);
+            const float dur = 0.3f;
+            for (float t = 0; t < dur; t += Time.unscaledDeltaTime)
+            {
+                float k = t / dur;
+                rt.localScale = Vector3.one * (k < 0.7f ? Mathf.Lerp(0, 1.25f, k / 0.7f) : Mathf.Lerp(1.25f, 1f, (k - 0.7f) / 0.3f));
+                yield return null;
+            }
+            rt.localScale = Vector3.one;
+        }
+
         public void HidePanel() => panel.gameObject.SetActive(false);
+
+        // ---------- settings ----------
+        public void ShowSettings(Action onBack)
+        {
+            var card = OpenCard(320, 520);
+            float y = Title(card, "Settings", -44) - 44;
+            SettingRow(card, y, "music", "Music", () => Settings.Music, v => Settings.Music = v); y -= 60;
+            SettingRow(card, y, "sound", "Sound effects", () => Settings.Sound, v => Settings.Sound = v); y -= 60;
+            SettingRow(card, y, "vibrate", "Vibration", () => Settings.Vibration, v => Settings.Vibration = v); y -= 70;
+            PanelButton(card, "How to play", false, y, () => ShowHowTo(() => ShowSettings(onBack)), true, 260); y -= 56;
+            PanelButton(card, "Credits", false, y, () => ShowCredits(() => ShowSettings(onBack)), true, 260); y -= 56;
+            PanelButton(card, "Reset progress", false, y, () => game.ResetProgress(), true, 260); y -= 56;
+            PanelButton(card, "Done", true, y - 6, onBack, true, 260);
+        }
+
+        void SettingRow(RectTransform card, float y, string icon, string label, Func<bool> get, Action<bool> set)
+        {
+            var row = Rect("Row_" + icon, card, V(0.5f, 1), V(0.5f, 1), V(0.5f, 0.5f), V(0, y), V(272, 50));
+            Img(row, "row_bg", Color.white, true, true);
+            Img(Rect("Icon", row, V(0, 0.5f), V(0, 0.5f), V(0.5f, 0.5f), V(28, 0), V(22, 22)), "icon_" + icon, Gold);
+            var t = Label(row, label, TileArt.InterSemi, 15, Ivory, V(0, 0.5f), V(130, 0), V(160, 30));
+            t.alignment = TextAnchor.MiddleLeft;
+            var tog = Rect("Toggle", row, V(1, 0.5f), V(1, 0.5f), V(0.5f, 0.5f), V(-38, 0), V(52, 30));
+            var bg = Img(tog, get() ? "toggle_on" : "toggle_off", Color.white, false, true);
+            var knob = Rect("Knob", tog, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), V(get() ? 11 : -11, 0), V(26, 26));
+            Img(knob, "toggle_knob");
+            Clickable(row, () =>
+            {
+                bool v = !get();
+                set(v);
+                bg.sprite = TileArt.UI(v ? "toggle_on" : "toggle_off");
+                knob.anchoredPosition = V(v ? 11 : -11, 0);
+            });
+        }
+
+        // ---------- how to play ----------
+        static readonly string[,] HowPages =
+        {
+            { "Match free tiles", "Tap two matching tiles that are free: nothing on top, and an open left or right side.", "tut_free" },
+            { "Moves are limited", "Every match and every ability costs 1 move. Clear the board before you run out. Spare moves earn stars.", "tut_stack" },
+            { "Earn abilities", "Glowing tiles hold abilities. Clear a glowing tile and its power is yours to use.", "abilities" },
+            { "Use them well", "", "list" },
+        };
+
+        public void ShowHowTo(Action onDone, int page = 0)
+        {
+            var card = OpenCard(330, 500);
+            float y = Title(card, HowPages[page, 0], -44) - 24;
+            string art = HowPages[page, 2];
+            if (art == "list")
+            {
+                string[] lines = { "Blasts a 3x3 area and pulls each tile's twin", "Clears any tile, even a buried one, with its twin", "Matches any two free tiles", "Clears every free pair at once" };
+                for (int i = 0; i < 4; i++)
+                {
+                    var row = Rect("Ab", card, V(0.5f, 1), V(0.5f, 1), V(0.5f, 0.5f), V(0, y - 34 - i * 66), V(290, 58));
+                    Img(row, "row_bg", Color.white, true);
+                    Img(Rect("Badge", row, V(0, 0.5f), V(0, 0.5f), V(0.5f, 0.5f), V(30, 0), V(38, 38)), "card_" + TileArt.Key((Ability)i));
+                    var n = Label(row, GameState.AbilityNames[i].ToUpperInvariant(), TileArt.CinzelBold, 12, GoldTitle, V(0, 1), V(150, -14), V(190, 18)); n.alignment = TextAnchor.MiddleLeft;
+                    var d = Label(row, lines[i], TileArt.InterSemi, 11, Muted, V(0, 0), V(150, 19), V(190, 30)); d.alignment = TextAnchor.UpperLeft; d.horizontalOverflow = HorizontalWrapMode.Wrap;
+                }
+            }
+            else
+            {
+                if (art == "abilities")
+                {
+                    for (int i = 0; i < 4; i++)
+                        Img(Rect("Card", card, V(0.5f, 1), V(0.5f, 1), V(0.5f, 0.5f), V((i - 1.5f) * 64, y - 72), V(54, 71)), "card_" + TileArt.Key((Ability)i));
+                }
+                else
+                {
+                    var sp = TileArt.UI(art);
+                    float w = art == "tut_free" ? 260 : 200;
+                    float h = sp != null ? w * sp.rect.height / sp.rect.width : 120;
+                    Img(Rect("Art", card, V(0.5f, 1), V(0.5f, 1), V(0.5f, 0.5f), V(0, y - 80), V(w, h)), art);
+                }
+                var body = Label(card, HowPages[page, 1], TileArt.InterSemi, 15, Ivory, V(0.5f, 1), V(0, y - 210), V(280, 90));
+                body.horizontalOverflow = HorizontalWrapMode.Wrap;
+                body.lineSpacing = 1.15f;
+            }
+            int count = HowPages.GetLength(0);
+            for (int i = 0; i < count; i++)
+                Img(Rect("Dot", card, V(0.5f, 0), V(0.5f, 0), V(0.5f, 0.5f), V((i - (count - 1) / 2f) * 16, 92), V(8, 8)), "page_dot", i == page ? GoldTitle : new Color(1, 1, 1, 0.25f));
+            bool last = page == count - 1;
+            var next = Rect("Next", card, V(0.5f, 0), V(0.5f, 0), V(0.5f, 0.5f), V(page > 0 ? 50 : 0, 48), V(page > 0 ? 160 : 240, 46));
+            Img(next, "btn_gold", Color.white, true, true);
+            Label(next, last ? "Let's play" : "Next", TileArt.CinzelBold, 16, Ink, V(0.5f, 0.5f), V(0, 1), V(200, 46));
+            Clickable(next, () => { if (last) onDone(); else ShowHowTo(onDone, page + 1); });
+            if (page > 0)
+            {
+                var back = Rect("Back", card, V(0.5f, 0), V(0.5f, 0), V(0.5f, 0.5f), V(-90, 48), V(70, 46));
+                Img(back, "btn_dark", Color.white, true, true);
+                Img(Rect("Icon", back, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), Vector2.zero, V(20, 20)), "icon_back", GoldLight);
+                Clickable(back, () => ShowHowTo(onDone, page - 1));
+            }
+        }
+
+        // ---------- credits ----------
+        public void ShowCredits(Action onBack)
+        {
+            var card = OpenCard(320, 420);
+            float y = Title(card, "Credits", -44) - 40;
+            string text =
+                "<b>Mahjong Abilities</b>\nDesigned and built with Claude\n\n" +
+                "<color=#e2bd62>Tile art &amp; interface</color>\nOriginal, made for this game\n\n" +
+                "<color=#e2bd62>Music &amp; sound effects</color>\nOriginal, composed for this game\n\n" +
+                "<color=#e2bd62>Fonts</color>\nCinzel, Inter, Noto Serif SC\nSIL Open Font License 1.1";
+            var t = Label(card, text.Replace("&amp;", "&"), TileArt.InterSemi, 13, Ivory, V(0.5f, 1), V(0, y - 110), V(280, 240));
+            t.horizontalOverflow = HorizontalWrapMode.Wrap;
+            t.lineSpacing = 1.1f;
+            PanelButton(card, "Back", true, -370, onBack);
+        }
+
+        // ================= main menu =================
+        void BuildMainMenu()
+        {
+            mainMenu = Stretch("MainMenu", safe);
+            var fan = Rect("Fan", mainMenu, V(0.5f, 1), V(0.5f, 1), V(0.5f, 0.5f), V(0, -190), V(10, 10));
+            (int kind, float x, float y, float rot)[] tiles = { (27, -78, -8, 14), (32, 74, -6, -12), (31, -2, 4, 0) };
+            foreach (var t in tiles)
+            {
+                var r = Rect("Tile", fan, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), V(t.x, t.y), V(84, 109));
+                r.localRotation = Quaternion.Euler(0, 0, t.rot);
+                var img = r.gameObject.AddComponent<Image>();
+                img.sprite = TileArt.Face(t.kind); img.raycastTarget = false;
+            }
+            var badge = Rect("Badge", fan, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), V(34, 52), V(40, 40));
+            Img(badge, "card_bomb").sprite = TileArt.Badge(Ability.Bomb);
+
+            var title = Label(mainMenu, "MAHJONG", TileArt.CinzelBold, 52, Ivory, V(0.5f, 1), V(0, -312), V(390, 64));
+            var sh = title.gameObject.AddComponent<Shadow>(); sh.effectColor = new Color(0, 0, 0, 0.55f); sh.effectDistance = new Vector2(0, -3);
+            Label(mainMenu, Spaced("ABILITIES"), TileArt.CinzelSemi, 16, Gold, V(0.5f, 1), V(0, -356), V(390, 24));
+            Img(Rect("Ornament", mainMenu, V(0.5f, 1), V(0.5f, 1), V(0.5f, 0.5f), V(0, -384), V(220, 14)), "ornament");
+
+            var play = Rect("Play", mainMenu, V(0.5f, 0), V(0.5f, 0), V(0.5f, 0.5f), V(0, 300), V(250, 68));
+            Img(play, "btn_gold", Color.white, true, true);
+            Img(Rect("Icon", play, V(0, 0.5f), V(0, 0.5f), V(0.5f, 0.5f), V(40, 0), V(26, 26)), "icon_play", Ink);
+            menuPlayText = Label(play, "PLAY", TileArt.CinzelBold, 20, Ink, V(0.5f, 0.5f), V(14, 1), V(220, 60));
+            Clickable(play, () => game.PlayContinue());
+
+            var levels = Rect("Levels", mainMenu, V(0.5f, 0), V(0.5f, 0), V(0.5f, 0.5f), V(0, 222), V(250, 52));
+            Img(levels, "btn_dark", Color.white, true, true);
+            Img(Rect("Icon", levels, V(0, 0.5f), V(0, 0.5f), V(0.5f, 0.5f), V(40, 0), V(20, 20)), "icon_levels", Gold);
+            Label(levels, "LEVELS", TileArt.CinzelSemi, 16, GoldLight, V(0.5f, 0.5f), V(14, 1), V(220, 52));
+            Clickable(levels, () => game.ShowLevels());
+
+            var starRow = Rect("Stars", mainMenu, V(0.5f, 0), V(0.5f, 0), V(0.5f, 0.5f), V(0, 160), V(200, 28));
+            Img(Rect("Star", starRow, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), V(-46, 0), V(24, 24)), "star_full");
+            menuStarsText = Label(starRow, "0 / 120", TileArt.CinzelBold, 15, GoldLight, V(0.5f, 0.5f), V(14, 0), V(120, 28));
+
+            float[] xs = { -70, 0, 70 };
+            string[] icons = { "gear", "help", "info" };
+            Action[] actions = { () => game.OpenSettings(), () => ShowHowTo(HidePanel), () => ShowCredits(HidePanel) };
+            for (int i = 0; i < 3; i++)
+            {
+                var b = Rect("Round_" + icons[i], mainMenu, V(0.5f, 0), V(0.5f, 0), V(0.5f, 0.5f), V(xs[i], 72), V(50, 50));
+                Img(b, "btn_round", Color.white, false, true);
+                Img(Rect("Icon", b, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), Vector2.zero, V(22, 22)), "icon_" + icons[i], Gold);
+                int k = i; Clickable(b, actions[k]);
+            }
+            mainMenu.gameObject.SetActive(false);
+        }
+
+        public void ShowMainMenu(int continueLevel, bool allDone, int stars, int maxStars)
+        {
+            HideMenus();
+            mainMenu.gameObject.SetActive(true);
+            menuPlayText.text = allDone ? "PLAY AGAIN" : continueLevel <= 1 ? "PLAY" : "LEVEL " + continueLevel;
+            menuStarsText.text = stars + " / " + maxStars;
+        }
+
+        public void HideMenus()
+        {
+            mainMenu.gameObject.SetActive(false);
+            levelSelect.gameObject.SetActive(false);
+        }
 
         // ================= level select =================
         void BuildLevelSelect()
         {
             levelSelect = Stretch("LevelSelect", safe);
-            var title = Label(levelSelect, "MAHJONG", TileArt.CinzelBold, 46, Ivory, V(0.5f, 1), V(0, -110), V(380, 60));
-            var sh = title.gameObject.AddComponent<Shadow>();
-            sh.effectColor = new Color(0, 0, 0, 0.5f); sh.effectDistance = new Vector2(0, -3);
-            Label(levelSelect, Spaced("ABILITIES"), TileArt.CinzelSemi, 15, Gold, V(0.5f, 1), V(0, -152), V(380, 24));
-            Img(Rect("Ornament", levelSelect, V(0.5f, 1), V(0.5f, 1), V(0.5f, 0.5f), V(0, -178), V(220, 14)), "ornament");
-            grid = Rect("Grid", levelSelect, V(0.5f, 1), V(0.5f, 1), V(0.5f, 1), V(0, -214), V(330, 520));
-            var reset = Rect("Reset", levelSelect, V(0.5f, 0), V(0.5f, 0), V(0.5f, 0.5f), V(0, 44), V(170, 40));
-            Img(reset, "btn_dark", Color.white, true, true);
-            Label(reset, "Reset progress", TileArt.InterSemi, 12, GoldLight, V(0.5f, 0.5f), Vector2.zero, V(170, 40));
-            Clickable(reset, () => game.ResetProgress());
+            var top = Rect("Top", levelSelect, V(0, 1), V(1, 1), V(0.5f, 1), V(0, 0), V(0, 96));
+            Img(top, "vignette_top", Color.white);
+            var back = Rect("Back", top, V(0, 0.5f), V(0, 0.5f), V(0.5f, 0.5f), V(40, -4), V(46, 46));
+            Img(back, "btn_round", Color.white, false, true);
+            Img(Rect("Icon", back, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), Vector2.zero, V(20, 20)), "icon_back", Gold);
+            Clickable(back, () => game.ShowMainMenu());
+            Label(top, "LEVELS", TileArt.CinzelBold, 26, Ivory, V(0.5f, 0.5f), V(0, -4), V(200, 36));
+            var stars = Rect("Stars", top, V(1, 0.5f), V(1, 0.5f), V(0.5f, 0.5f), V(-58, -4), V(90, 26));
+            Img(Rect("Star", stars, V(0, 0.5f), V(0, 0.5f), V(0.5f, 0.5f), V(10, 0), V(20, 20)), "star_full");
+            levelsStarsText = Label(stars, "0", TileArt.CinzelBold, 14, GoldLight, V(0.5f, 0.5f), V(12, 0), V(70, 26));
+
+            var view = Rect("Viewport", levelSelect, V(0, 0), V(1, 1), V(0.5f, 1), V(0, -92), V(0, -92));
+            view.gameObject.AddComponent<RectMask2D>();
+            var hit = view.gameObject.AddComponent<Image>(); hit.color = new Color(0, 0, 0, 0);
+            scrollContent = Rect("Content", view, V(0, 1), V(1, 1), V(0.5f, 1), Vector2.zero, V(0, 1500));
+            scroll = view.gameObject.AddComponent<ScrollRect>();
+            scroll.content = scrollContent; scroll.viewport = view;
+            scroll.horizontal = false; scroll.vertical = true;
+            scroll.movementType = ScrollRect.MovementType.Elastic;
+            scroll.scrollSensitivity = 30;
+            levelSelect.gameObject.SetActive(false);
         }
 
         public void ShowLevelSelect(int unlocked, Func<int, int> starsOf)
         {
+            HideMenus();
             levelSelect.gameObject.SetActive(true);
-            foreach (Transform c in grid) Destroy(c.gameObject);
-            for (int i = 0; i < LevelDatabase.Count; i++)
+            foreach (Transform c in scrollContent) Destroy(c.gameObject);
+            float y = -12, focusY = 0;
+            int total = 0;
+            foreach (var ch in LevelDatabase.Chapters)
             {
-                int n = i + 1;
-                bool open = n <= unlocked;
-                int col = i % 3, row = i / 3;
-                var cell = Rect("Level" + n, grid, V(0.5f, 1), V(0.5f, 1), V(0.5f, 0.5f), V((col - 1) * 104, -56 - row * 124), V(84, 104));
-                Img(cell, open ? "level_tile" : "level_tile_locked", Color.white, false, true);
-                if (!open) continue;
-                Clickable(cell, () => game.StartLevel(n));
-                Label(cell, n.ToString(), TileArt.CinzelBold, 32, TileInk, V(0.5f, 0.5f), V(-2, 12), V(76, 44));
-                int stars = starsOf(n);
-                for (int s = 0; s < 3; s++)
-                    Img(Rect("Star", cell, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), V(-2 + (s - 1) * 19, -24), V(17, 17)), s < stars ? "star_full" : "star_empty", s < stars ? Color.white : new Color(1, 1, 1, 0.3f));
+                int chStars = 0;
+                for (int n = ch.First; n <= ch.Last; n++) chStars += starsOf(n);
+                total += chStars;
+                bool chOpen = ch.First <= unlocked;
+                var plaque = Rect("Chapter", scrollContent, V(0.5f, 1), V(0.5f, 1), V(0.5f, 0.5f), V(0, y - 22), V(330, 42));
+                Img(plaque, "plaque", Color.white, true);
+                var name = Label(plaque, ch.Name.ToUpperInvariant(), TileArt.CinzelBold, 14, chOpen ? GoldTitle : new Color(Gold.r, Gold.g, Gold.b, 0.5f), V(0, 0.5f), V(120, 0), V(200, 30));
+                name.alignment = TextAnchor.MiddleLeft;
+                var cs = Label(plaque, chStars + " / " + (ch.Last - ch.First + 1) * 3, TileArt.CinzelSemi, 12, GoldLight, V(1, 0.5f), V(-76, 0), V(80, 30));
+                cs.alignment = TextAnchor.MiddleRight;
+                Img(Rect("Star", plaque, V(1, 0.5f), V(1, 0.5f), V(0.5f, 0.5f), V(-20, 0), V(16, 16)), "star_full");
+                y -= 58;
+                if (unlocked >= ch.First && unlocked <= ch.Last) focusY = -y - 60;
+                for (int n = ch.First; n <= ch.Last; n++)
+                {
+                    int idx = n - ch.First, col = idx % 4, row = idx / 4;
+                    bool open = n <= unlocked;
+                    var cell = Rect("Level" + n, scrollContent, V(0.5f, 1), V(0.5f, 1), V(0.5f, 0.5f), V((col - 1.5f) * 80, y - 46 - row * 100), V(68, 84));
+                    Img(cell, open ? "level_tile" : "level_tile_locked", Color.white, false, true);
+                    if (!open) continue;
+                    int lv = n;
+                    Clickable(cell, () => game.StartLevel(lv));
+                    var num = Label(cell, n.ToString(), TileArt.CinzelBold, n >= 10 ? 22 : 26, TileInk, V(0.5f, 0.5f), V(-2, 10), V(64, 36));
+                    if (n == unlocked && starsOf(n) == 0)
+                    {
+                        var ring = Rect("Current", cell, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), V(-2, 3), V(80, 96));
+                        Img(ring, "card_glow", GoldTitle).transform.SetAsFirstSibling();
+                    }
+                    int st = starsOf(n);
+                    for (int s = 0; s < 3; s++)
+                        Img(Rect("Star", cell, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), V(-2 + (s - 1) * 15, -20), V(14, 14)), s < st ? "star_full" : "star_empty", s < st ? Color.white : new Color(1, 1, 1, 0.3f));
+                }
+                int rows = (ch.Last - ch.First) / 4 + 1;
+                y -= rows * 100 + 20;
             }
+            scrollContent.sizeDelta = V(0, -y + 40);
+            levelsStarsText.text = total.ToString();
+            Canvas.ForceUpdateCanvases();
+            float viewH = ((RectTransform)scroll.viewport).rect.height;
+            scrollContent.anchoredPosition = V(0, Mathf.Clamp(focusY - 40, 0, Mathf.Max(0, -y + 40 - viewH)));
         }
 
         public void HideLevelSelect() => levelSelect.gameObject.SetActive(false);
@@ -381,7 +642,7 @@ namespace Mahjong
             var colors = b.colors;
             colors.pressedColor = new Color(0.8f, 0.8f, 0.8f);
             b.colors = colors;
-            b.onClick.AddListener(() => onClick());
+            b.onClick.AddListener(() => { AudioManager.Play(Sfx.Button, 0f); onClick(); });
         }
 
         static Text Label(Transform parent, string text, Font font, float size, Color color, Vector2 anchor, Vector2 pos, Vector2 box)

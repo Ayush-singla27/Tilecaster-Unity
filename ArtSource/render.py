@@ -5,7 +5,7 @@ FONT_DIR = '/home/claude/art/fonts'
 OUT = '/home/claude/art/out'
 GOLD = '#e2bd62'
 ICON = {
- 'bomb': '<circle cx="10" cy="14" r="7"/><path d="M14.5 9.5l3-3"/><path d="M19 3.5l1.5-1M20.5 7h1.5M17 2.5V1"/>',
+ 'bomb': '<circle cx="10.5" cy="14.5" r="6.8" fill="currentColor" stroke="none"/><path d="M14.2 9.6l2.2-2.2" stroke-width="3.2"/><path d="M16.6 7.2c.8-1.9 2.6-2.5 4-1.6"/><path d="M21 2.2v1.6M22.6 3.8h-1.4M19.4 3.8H18" stroke-width="1.6"/>',
  'seeker': '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>',
  'wild': '<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>',
  'sweep': '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
@@ -14,9 +14,22 @@ ICON = {
  'menu': '<path d="M4 7h16M4 12h16M4 17h16"/>',
  'restart': '<path d="M3 12a9 9 0 109-9"/><path d="M3 4v5h5"/>',
  'lock': '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
+ 'gear': '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.6M12 18.9v2.6M21.5 12h-2.6M5.1 12H2.5M18.7 5.3l-1.8 1.8M7.1 16.9l-1.8 1.8M18.7 18.7l-1.8-1.8M7.1 7.1L5.3 5.3"/><circle cx="12" cy="12" r="6.6"/>',
+ 'help': '<circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 015.4 1c0 1.9-2.7 2.4-2.7 4.2"/><path d="M12 17.6v.1"/>',
+ 'play': '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>',
+ 'pause': '<path d="M8.5 5.5v13M15.5 5.5v13"/>',
+ 'close': '<path d="M6 6l12 12M18 6L6 18"/>',
+ 'back': '<path d="M15 5l-7 7 7 7"/>',
+ 'next': '<path d="M9 5l7 7-7 7"/>',
+ 'music': '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+ 'sound': '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/>',
+ 'vibrate': '<rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4.5 8v8M19.5 8v8M2 10.5v3M22 10.5v3"/>',
+ 'home': '<path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>',
+ 'levels': '<rect x="4" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.2"/>',
+ 'info': '<circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.5v.1"/>',
 }
 def svg(name, size, color, sw=2):
-    return f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="{sw}" stroke-linecap="round" stroke-linejoin="round" style="display:block">{ICON[name]}</svg>'
+    return f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="{sw}" stroke-linecap="round" stroke-linejoin="round" style="display:block;color:{color}">{ICON[name]}</svg>'
 
 ABIL = {'bomb': ('#ff9a6b', '#c9381a', '#ff7a45'), 'seeker': ('#c4adff', '#5a37c9', '#9b7bff'),
         'wild': ('#ffe08a', '#c98a0c', '#f5b83a'), 'sweep': ('#7fe6f2', '#11899d', '#36c6da')}
@@ -122,6 +135,32 @@ add('level_tile', 84, 104, 3, abs_(0, 0, 76, 96, 'border-radius:11px;background:
 add('level_tile_locked', 84, 104, 3, abs_(0, 0, 76, 96, 'border-radius:11px;background:linear-gradient(180deg,#123a2e,#0a231b);border:1.5px dashed rgba(226,189,98,.45);display:flex;align-items:center;justify-content:center', svg('lock', 26, 'rgba(226,189,98,.55)', 1.8)), pivot=(38 / 84, 1 - 48 / 104))
 add('ornament', 220, 14, 3, abs_(0, 6, 96, 2, 'background:linear-gradient(90deg,rgba(226,189,98,0),#e2bd62)') + bx(110, 7, 9, 9, 'background:#e2bd62;transform:rotate(45deg)') + abs_(124, 6, 96, 2, 'background:linear-gradient(90deg,#e2bd62,rgba(226,189,98,0))'))
 add('dot_white', 8, 8, 3, circ(4, 4, 8, 'background:#fff'), border=None)
+
+
+# ------------------------------------------------------------------ menus (v4)
+for n in ('gear','help','play','pause','close','back','next','music','sound','vibrate','home','levels','info','undo','shuffle','restart','menu','lock'):
+    add(f'icon_{n}', 24, 24, 4, svg(n, 24, '#ffffff', 2), folder='ui')
+add('btn_round', 46, 46, 3, circ(23, 23, 46, 'border:1.5px solid rgba(226,189,98,.75);background:radial-gradient(circle at 40% 30%,#173f33,#061611)'))
+add('btn_round_gold', 64, 64, 3, circ(32, 32, 64, 'background:radial-gradient(circle at 40% 30%,#fff0b8,#e2b552 55%,#a8761c);border:2px solid #6e4f12;box-shadow:inset 0 2px 0 rgba(255,255,255,.55),inset 0 -3px 0 rgba(0,0,0,.18)'))
+add('toggle_off', 52, 30, 3, abs_(0, 0, 52, 30, 'border-radius:15px;background:#071a14;border:1.5px solid rgba(226,189,98,.55)'))
+add('toggle_on', 52, 30, 3, abs_(0, 0, 52, 30, 'border-radius:15px;background:linear-gradient(180deg,#f7dc8a,#c9962e);border:1.5px solid #6e4f12'))
+add('toggle_knob', 26, 26, 3, circ(13, 13, 24, 'background:radial-gradient(circle at 40% 30%,#ffffff,#efe2c3);box-shadow:0 1px 2px rgba(0,0,0,.45)'))
+add('plaque', 120, 40, 3, abs_(0, 0, 120, 40, 'border-radius:12px;background:linear-gradient(180deg,#1a4a3a,#0b281f);border:1.5px solid rgba(226,189,98,.8);box-shadow:inset 0 0 0 4px #0c2a21,inset 0 0 0 5px rgba(226,189,98,.3)'), border=[18, 18, 18, 18])
+add('row_bg', 60, 52, 3, abs_(0, 0, 60, 52, 'border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(226,189,98,.25)'), border=[14, 14, 14, 14])
+add('page_dot', 10, 10, 3, circ(5, 5, 8, 'background:#fff'))
+add('vignette_top', 390, 140, 2, abs_(0, 0, 390, 140, 'background:linear-gradient(180deg,rgba(2,14,10,.85),rgba(2,14,10,0))'))
+# tutorial art: free vs blocked mini diagram
+mini = lambda x, y, k, dim=False: abs_(x, y, 54, 70, TILE_BODY + ('filter:brightness(.72);' if dim else ''), face(k))
+add('tut_free', 200, 100, 3, mini(8, 14, 28) + mini(68, 14, 30, True) + mini(128, 14, 28) + abs_(14, 4, 42, 4, 'background:#7be08a;border-radius:2px') + abs_(134, 4, 42, 4, 'background:#7be08a;border-radius:2px'))
+add('tut_stack', 160, 110, 3, mini(20, 30, 4, True) + mini(74, 30, 13, True) + mini(41, 14, 31) )
+
+# ------------------------------------------------------------------ app icon (1024, scale 1)
+big_tile = lambda x, y, k, rot, sc: f'<div style="position:absolute;left:{x}px;top:{y}px;width:54px;height:70px;transform:rotate({rot}deg) scale({sc});transform-origin:center">' + abs_(0, 0, 54, 70, TILE_BODY, face(k)) + '</div>'
+icon_html = abs_(0, 0, 1024, 1024, 'background:radial-gradient(ellipse 80% 80% at 50% 40%,#1a7a5e 0%,#0b3f31 60%,#04190f 100%)')
+icon_html += abs_(0, 0, 1024, 1024, 'background:radial-gradient(circle at 50% 50%,rgba(245,208,107,.22),rgba(245,208,107,0) 55%)')
+icon_html += big_tile(330, 420, 32, -14, 7.0) + big_tile(560, 430, 31, 10, 7.6)
+icon_html += circ(800, 250, 230, 'display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 35% 30%,#ffb08a,#d8431f 70%);border:16px solid #f5d06b;box-shadow:0 18px 40px rgba(0,0,0,.5),0 0 60px 20px rgba(255,140,80,.45)', svg('bomb', 130, '#fff', 2.4))
+add('app_icon', 1024, 1024, 1, icon_html, folder='icon')
 
 PAGE = '''<!doctype html><html><head><meta charset="utf-8"><style>
 @font-face{font-family:'NotoSC';src:url('file://%s/notoserifsc_NotoSerifSC[wght].ttf');font-weight:200 900}

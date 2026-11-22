@@ -25,6 +25,14 @@
    ]
   },
   {
+   "name": "ui/vignette_top",
+   "ppu": 200,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
    "name": "ui/hud_panel",
    "ppu": 300,
    "pivot": [
@@ -334,6 +342,98 @@
   },
   {
    "name": "ui/dot_white",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/btn_round",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/btn_round_gold",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/toggle_off",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/toggle_on",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/toggle_knob",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/plaque",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    54,
+    54,
+    54,
+    54
+   ]
+  },
+  {
+   "name": "ui/row_bg",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    42,
+    42,
+    42,
+    42
+   ]
+  },
+  {
+   "name": "ui/page_dot",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/tut_free",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/tut_stack",
    "ppu": 300,
    "pivot": [
     0.5,
@@ -671,6 +771,150 @@
   {
    "name": "tiles/fx_spark",
    "ppu": 200,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/icon_gear",
+   "ppu": 400,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/icon_help",
+   "ppu": 400,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/icon_play",
+   "ppu": 400,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/icon_pause",
+   "ppu": 400,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/icon_close",
+   "ppu": 400,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/icon_back",
+   "ppu": 400,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/icon_next",
+   "ppu": 400,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/icon_music",
+   "ppu": 400,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/icon_sound",
+   "ppu": 400,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/icon_vibrate",
+   "ppu": 400,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/icon_home",
+   "ppu": 400,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/icon_levels",
+   "ppu": 400,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/icon_info",
+   "ppu": 400,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/icon_undo",
+   "ppu": 400,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/icon_shuffle",
+   "ppu": 400,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/icon_restart",
+   "ppu": 400,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/icon_menu",
+   "ppu": 400,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/icon_lock",
+   "ppu": 400,
    "pivot": [
     0.5,
     0.5

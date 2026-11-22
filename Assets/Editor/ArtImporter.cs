@@ -27,6 +27,19 @@ public class ArtImporter : AssetPostprocessor
         return cache;
     }
 
+    void OnPreprocessAudio()
+    {
+        if (!assetPath.StartsWith("Assets/Resources/Audio/")) return;
+        var ai = (AudioImporter)assetImporter;
+        var st = ai.defaultSampleSettings;
+        bool music = assetPath.Contains("/music_");
+        st.loadType = music ? AudioClipLoadType.Streaming : AudioClipLoadType.DecompressOnLoad;
+        st.compressionFormat = AudioCompressionFormat.Vorbis;
+        st.quality = music ? 0.6f : 0.7f;
+        ai.defaultSampleSettings = st;
+        ai.forceToMono = !music;
+    }
+
     void OnPreprocessTexture()
     {
         if (!assetPath.StartsWith(Root)) return;

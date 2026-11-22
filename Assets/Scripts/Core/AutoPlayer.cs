@@ -90,6 +90,27 @@ namespace Mahjong
             return sb.ToString();
         }
 
+        /// <summary>CSV per level: n,pairs,limit,cleared,p50,p75,p90 (moves when the bot clears with abilities).</summary>
+        public static string Stats(int from, int to, int samples)
+        {
+            var sb = new StringBuilder();
+            for (int n = from; n <= to; n++)
+            {
+                var lv = LevelDatabase.Get(n);
+                var moves = new List<int>();
+                int cleared = 0;
+                for (int k = 0; k < samples; k++)
+                {
+                    var r = Play(lv, lv.Seed + k * 101, true);
+                    if (r.Cleared) { cleared++; moves.Add(r.Moves); }
+                }
+                moves.Sort();
+                int pairs = new GameState(lv, lv.Seed).Pairs;
+                sb.Append($"{n},{pairs},{pairs + lv.MoveSlack},{cleared},{Pct(moves, 50)},{Pct(moves, 75)},{Pct(moves, 90)}\n");
+            }
+            return sb.ToString();
+        }
+
         static int Pct(List<int> v, int p) => v.Count == 0 ? -1 : v[Math.Min(v.Count - 1, v.Count * p / 100)];
     }
 }

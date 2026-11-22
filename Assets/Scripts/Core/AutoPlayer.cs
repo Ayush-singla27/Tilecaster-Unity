@@ -111,6 +111,30 @@ namespace Mahjong
             return sb.ToString();
         }
 
-        static int Pct(List<int> v, int p) => v.Count == 0 ? -1 : v[Math.Min(v.Count - 1, v.Count * p / 100)];
+        /// <summary>CSV per level: n,pairs,limit,abilityCleared,p25,p50,p75,noAbilityWithinLimit (samples each).</summary>
+        public static string StarStats(int from, int to, int samples)
+        {
+            var sb = new StringBuilder();
+            for (int n = from; n <= to; n++)
+            {
+                var lv = LevelDatabase.Get(n);
+                var moves = new List<int>();
+                int cleared = 0, plain = 0;
+                int limit = new GameState(lv, lv.Seed).MoveLimit;
+                for (int k = 0; k < samples; k++)
+                {
+                    var r = Play(lv, lv.Seed + k * 101, true);
+                    if (r.Cleared) { cleared++; moves.Add(r.Moves); }
+                    var r2 = Play(lv, lv.Seed + k * 101, false);
+                    if (r2.Cleared && r2.Moves <= limit) plain++;
+                }
+                moves.Sort();
+                int pairs = new GameState(lv, lv.Seed).Pairs;
+                sb.Append($"{n},{pairs},{limit},{cleared},{Pct(moves, 25)},{Pct(moves, 50)},{Pct(moves, 75)},{plain}\n");
+            }
+            return sb.ToString();
+        }
+
+                static int Pct(List<int> v, int p) => v.Count == 0 ? -1 : v[Math.Min(v.Count - 1, v.Count * p / 100)];
     }
 }

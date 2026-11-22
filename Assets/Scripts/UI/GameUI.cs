@@ -23,7 +23,9 @@ namespace Mahjong
         RectTransform safe, hud, levelSelect, mainMenu, panel, toast, banner, scrollContent;
         ScrollRect scroll;
         Text menuPlayText, menuStarsText, levelsStarsText;
-        Text levelText, movesText, toastText, bannerText;
+        Text levelText, movesText, toastText, bannerText, goalText;
+        RectTransform goal;
+        readonly Image[] goalStars = new Image[3];
         Image barFill, bannerIcon, bannerBg;
         CanvasGroup toastGroup;
         float toastUntil;
@@ -104,8 +106,16 @@ namespace Mahjong
             var fill = Rect("Fill", track, V(0, 0), V(0, 1), V(0, 0.5f), Vector2.zero, V(60, 0));
             barFill = Img(fill, "bar_fill", Color.white, true);
 
+            // star goal chip
+            goal = Rect("Goal", hud, V(0.5f, 1), V(0.5f, 1), V(0.5f, 1), V(0, -110), V(260, 26));
+            Img(goal, "toast", new Color(1, 1, 1, 0.85f), true);
+            for (int i = 0; i < 3; i++)
+                goalStars[i] = Img(Rect("Star", goal, V(0, 0.5f), V(0, 0.5f), V(0.5f, 0.5f), V(18 + i * 15, 0), V(14, 14)), "star_full");
+            goalText = Label(goal, "", TileArt.InterSemi, 11, GoldLight, V(0, 0.5f), V(0, 0), V(200, 24));
+            goalText.alignment = TextAnchor.MiddleLeft;
+
             // toast + armed banner
-            toast = Rect("Toast", hud, V(0.5f, 1), V(0.5f, 1), V(0.5f, 1), V(0, -116), V(280, 34));
+            toast = Rect("Toast", hud, V(0.5f, 1), V(0.5f, 1), V(0.5f, 1), V(0, -148), V(280, 34));
             Img(toast, "toast", Color.white, true);
             toastGroup = toast.gameObject.AddComponent<CanvasGroup>();
             toastGroup.alpha = 0; toastGroup.blocksRaycasts = false;
@@ -213,10 +223,20 @@ namespace Mahjong
             shuffleImg.color = shuffles > 0 ? Color.white : new Color(1, 1, 1, 0.4f);
         }
 
+        public void SetGoal(int stars, string text)
+        {
+            for (int i = 0; i < 3; i++) goalStars[i].sprite = TileArt.UI(i < stars ? "star_full" : "star_empty");
+            goalText.text = text;
+            float tw = goalText.preferredWidth;
+            float w = 18 + 3 * 15 + 6 + tw + 16;
+            goal.sizeDelta = V(w, 26);
+            goalText.rectTransform.sizeDelta = V(tw + 4, 24);
+            goalText.rectTransform.anchoredPosition = V(18 + 3 * 15 + 2 + tw / 2f, 0);
+        }
+
         public void Toast(string msg, float seconds = 2.2f)
         {
-            if (banner.gameObject.activeSelf) toast.anchoredPosition = V(0, -164);
-            else toast.anchoredPosition = V(0, -116);
+            toast.anchoredPosition = V(0, banner.gameObject.activeSelf ? -164 : -148);
             toastText.text = msg;
             toast.sizeDelta = V(Mathf.Min(370, toastText.preferredWidth + 40), 34);
             toastUntil = Time.unscaledTime + seconds;
@@ -225,6 +245,7 @@ namespace Mahjong
         public void ShowBanner(Ability a, string text)
         {
             banner.gameObject.SetActive(true);
+            goal.gameObject.SetActive(false);
             bannerBg.color = new Color(TileArt.AbilityColors[(int)a].r * 0.85f, TileArt.AbilityColors[(int)a].g * 0.6f, TileArt.AbilityColors[(int)a].b * 0.5f, 0.95f);
             bannerIcon.sprite = TileArt.Badge(a);
             bannerText.text = text;
@@ -238,7 +259,11 @@ namespace Mahjong
             toastUntil = 0;
         }
 
-        public void HideBanner() { if (banner != null) banner.gameObject.SetActive(false); }
+        public void HideBanner()
+        {
+            if (banner != null) banner.gameObject.SetActive(false);
+            if (goal != null) goal.gameObject.SetActive(true);
+        }
 
         public void Punch(Ability a) => StartCoroutine(PunchRoutine(slots[(int)a].holder));
 
@@ -384,7 +409,7 @@ namespace Mahjong
         static readonly string[,] HowPages =
         {
             { "Match free tiles", "Tap two matching tiles that are free: nothing on top, and an open left or right side.", "tut_free" },
-            { "Moves are limited", "Every match and every ability costs 1 move. Clear the board before you run out. Spare moves earn stars.", "tut_stack" },
+            { "Fewer moves, more stars", "Every match and every ability costs 1 move. Finish within the move limit, and use abilities to save moves for 3 stars.", "tut_stack" },
             { "Earn abilities", "Glowing tiles hold abilities. Clear a glowing tile and its power is yours to use.", "abilities" },
             { "Use them well", "", "list" },
         };
@@ -396,7 +421,7 @@ namespace Mahjong
             string art = HowPages[page, 2];
             if (art == "list")
             {
-                string[] lines = { "Blasts a 3x3 area and pulls each tile's twin", "Clears any tile, even a buried one, with its twin", "Matches any two free tiles", "Clears every free pair at once" };
+                string[] lines = { "Clears the top tiles in a + shape, plus their partners", "Clears any tile, even a buried one, with its twin", "Matches any two free tiles", "Clears up to 3 free pairs at once" };
                 for (int i = 0; i < 4; i++)
                 {
                     var row = Rect("Ab", card, V(0.5f, 1), V(0.5f, 1), V(0.5f, 0.5f), V(0, y - 34 - i * 66), V(290, 58));

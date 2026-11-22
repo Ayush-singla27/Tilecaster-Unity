@@ -35,6 +35,9 @@ namespace Mahjong
         public readonly int[] Power;          // ability index per tile, or -1
         public readonly bool[] PowerClaimed;
 
+        /// <summary>The order the deal was built in: a guaranteed way to clear the board with plain matches.</summary>
+        public readonly List<(int a, int b)> Solution = new List<(int a, int b)>();
+
         readonly Stack<Board.Snapshot> history = new Stack<Board.Snapshot>();
         readonly Random rng;
 
@@ -62,6 +65,7 @@ namespace Mahjong
             PowerClaimed = new bool[Board.Count];
             for (int i = 0; i < Power.Length; i++) Power[i] = -1;
             PlacePowers(solution);
+            Solution.AddRange(solution);
         }
 
         /// <summary>Power tiles go on tiles that come off late in the known solution, i.e. deeper in the layout.</summary>
@@ -102,8 +106,10 @@ namespace Mahjong
             }
         }
 
-        /// <summary>Other tiles of the same kind, most buried first (abilities dig deep).</summary>
-        List<int> TwinCandidates(int t, ICollection<int> exclude)
+        public const int SweepPairs = 3;
+
+        /// <summary>Other tiles of the same kind; most buried first (Seeker digs) or most exposed first (Bomb).</summary>
+        List<int> TwinCandidates(int t, ICollection<int> exclude, bool deepestFirst = true)
         {
             var list = new List<int>();
             for (int j = 0; j < Board.Count; j++)
@@ -113,6 +119,7 @@ namespace Mahjong
                 list.Add(j);
             }
             list.Sort((a, b) => (Board.BlockScore(b) * 10 - Board.Slots[b].z).CompareTo(Board.BlockScore(a) * 10 - Board.Slots[a].z));
+            if (!deepestFirst) list.Reverse();
             return list;
         }
 
@@ -186,30 +193,35 @@ namespace Mahjong
             return r;
         }
 
-        /// <summary>Number of tiles inside the 3x3 blast area (cheap, for previews and the bot).</summary>
-        public int BlastSize(int center)
+        /// <summary>Bomb area: the tapped spot and the four spots touching it (a + shape).</summary>
+        static bool InBlast(Slot c, Slot s)
         {
-            if (center < 0 || !Board.Present[center]) return 0;
-            Slot c = Board.Slots[center];
-            int n = 0;
-            for (int j = 0; j < Board.Count; j++)
-                if (Board.Present[j] && Math.Abs(Board.Slots[j].x - c.x) <= 2 && Math.Abs(Board.Slots[j].y - c.y) <= 2) n++;
-            return n;
+            int dx = Math.Abs(s.x - c.x), dy = Math.Abs(s.y - c.y);
+            return (dx <= 2 && dy <= 1) || (dx <= 1 && dy <= 2);
         }
+
+        /// <summary>Top (uncovered) tiles inside the + shaped blast area. Piles underneath are left alone.</summary>
+        List<int> BlastArea(int center)
+        {
+            var list = new List<int>();
+            if (center < 0 || !Board.Present[center]) return list;
+            Slot c = Board.Slots[center];
+            for (int j = 0; j < Board.Count; j++)
+                if (Board.Present[j] && !Board.IsCovered(j) && InBlast(c, Board.Slots[j])) list.Add(j);
+            return list;
+        }
+
+        /// <summary>Number of tiles a Bomb would hit directly (cheap, for the bot).</summary>
+        public int BlastSize(int center) => BlastArea(center).Count;
 
         /// <summary>Tiles a Bomb at this tile would hit, plus the twins it pulls so every kind stays paired.</summary>
         public HashSet<int> BombTargets(int center)
         {
             var set = new HashSet<int>();
-            if (center < 0 || !Board.Present[center]) return set;
-            Slot c = Board.Slots[center];
             var counts = new Dictionary<int, int>();
             var firstOfKind = new Dictionary<int, int>();
-            for (int j = 0; j < Board.Count; j++)
+            foreach (int j in BlastArea(center))
             {
-                if (!Board.Present[j]) continue;
-                Slot s = Board.Slots[j];
-                if (Math.Abs(s.x - c.x) > 2 || Math.Abs(s.y - c.y) > 2) continue;
                 set.Add(j);
                 int k = Board.Kinds[j];
                 counts.TryGetValue(k, out int n);
@@ -218,8 +230,8 @@ namespace Mahjong
             }
             var odd = new List<List<int>>();
             foreach (var kv in counts)
-                if (kv.Value % 2 != 0) odd.Add(TwinCandidates(firstOfKind[kv.Key], set));
-            // First choice: the deepest twin for every kind. If that leaves a dead end, try other combinations.
+                if (kv.Value % 2 != 0) odd.Add(TwinCandidates(firstOfKind[kv.Key], set, deepestFirst: false));
+            // First choice: the most exposed twin for every kind. If that leaves a dead end, try other combinations.
             var probe = new Random(center * 131 + Board.Remaining);
             for (int attempt = 0; attempt < 12; attempt++)
             {
@@ -274,12 +286,14 @@ namespace Mahjong
             return r;
         }
 
-        /// <summary>Sweep: clear every free pair on the board at once.</summary>
+        /// <summary>Sweep: clear up to 3 free pairs at once (higher tiles first, since they unblock more).</summary>
         public ActionResult Sweep()
         {
             if (Charges[(int)Ability.Sweep] <= 0) return ActionResult.Fail("No Sweep charges.");
             var pairs = Board.FreePairs();
             if (pairs.Count == 0) return ActionResult.Fail("No free pairs to sweep right now.");
+            pairs.Sort((p, q) => (Board.Slots[q.a].z + Board.Slots[q.b].z).CompareTo(Board.Slots[p.a].z + Board.Slots[p.b].z));
+            if (pairs.Count > SweepPairs) pairs.RemoveRange(SweepPairs, pairs.Count - SweepPairs);
             Push();
             Charges[(int)Ability.Sweep]--;
             var r = new ActionResult { Ok = true };

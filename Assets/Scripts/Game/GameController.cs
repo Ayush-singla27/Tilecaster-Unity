@@ -99,7 +99,7 @@ namespace Mahjong
         {
             if (!InLevel || finished) return;
             CancelArmed();
-            ui.ShowPanel("Paused", "Level " + level.Number + " · " + LevelDatabase.Chapters[level.Chapter].Name, -1,
+            ui.ShowPanel("Paused", "Level " + level.Number + " · " + LevelDatabase.Chapters[level.Chapter].Name + "\n3 stars: " + Par3 + " moves or fewer", -1,
                 ("Resume", () => ui.HidePanel(), true),
                 ("Restart", () => StartLevel(level.Number), true),
                 ("Settings", () => OpenSettings(), true),
@@ -150,7 +150,7 @@ namespace Mahjong
             FitCamera();
             Refresh(false);
             if (!string.IsNullOrEmpty(level.Intro)) ui.Toast(level.Intro, 4f);
-            else if (state.MoveLimit < state.Pairs) ui.Toast("Only " + state.MoveLimit + " moves for " + state.Pairs + " pairs. You'll need abilities!", 4f);
+            else ui.Toast("3 stars: finish in " + Par3 + " moves or fewer", 3.5f);
         }
 
         void BuildViews()
@@ -363,8 +363,7 @@ namespace Mahjong
         void Win()
         {
             finished = true;
-            int left = state.MovesLeft;
-            lastStars = left >= 3 ? 3 : left >= 1 ? 2 : 1;
+            lastStars = StarsFor(state.MovesUsed);
             int n = level.Number;
             if (lastStars > StarsOf(n)) PlayerPrefs.SetInt("stars_" + n, lastStars);
             if (n + 1 > Unlocked) PlayerPrefs.SetInt("unlocked", Mathf.Min(n + 1, LevelDatabase.Count));
@@ -384,7 +383,7 @@ namespace Mahjong
             string title = !hasNext ? "All levels cleared!" : n == ch.Last ? "Chapter complete!" : "Level cleared!";
             string body = !hasNext ? "You conquered the Imperial Palace." :
                 n == ch.Last ? "Next: " + LevelDatabase.Chapters[level.Chapter + 1].Name :
-                "Finished with " + state.MovesLeft + (state.MovesLeft == 1 ? " move" : " moves") + " to spare.";
+                "Finished in " + state.MovesUsed + " moves." + (lastStars < 3 ? " 3 stars: " + Par3 + " or fewer." : " Perfect!");
             if (hasNext)
                 ui.ShowPanel(title, body, lastStars,
                     ("Next level", () => StartLevel(n + 1), true),
@@ -439,6 +438,8 @@ namespace Mahjong
                 v.SetLook(face, glow, tint, power, !free);
             }
             ui.SetHud(level.Number, state.MovesLeft, board.Remaining, board.Count, state.Charges, onBoard, state.Shuffles, state.Undos, armed);
+            int tier = StarsFor(state.MovesUsed + 1);
+            ui.SetGoal(tier, tier == 3 ? "3 stars: finish within " + Par3 + " moves" : tier == 2 ? "2 stars: finish within " + Par2 + " moves" : "Clear the board for 1 star");
         }
 
         SpriteRenderer Fx(Sprite s, Vector3 pos, int order)
@@ -494,6 +495,12 @@ namespace Mahjong
             }
             foreach (var p in parts) Destroy(p.gameObject);
         }
+
+        // ---------------- stars ----------------
+        /// <summary>Star targets: finish in Par3 moves for 3 stars, Par2 for 2 stars (tuned per level by the bot).</summary>
+        int Par3 => level.Par3 > 0 ? level.Par3 : state.Pairs;
+        int Par2 => level.Par2 > 0 ? level.Par2 : state.Pairs + 1;
+        int StarsFor(int movesUsed) => movesUsed <= Par3 ? 3 : movesUsed <= Par2 ? 2 : 1;
 
         // ---------------- progress ----------------
         static int Unlocked => Mathf.Clamp(PlayerPrefs.GetInt("unlocked", 1), 1, LevelDatabase.Count);

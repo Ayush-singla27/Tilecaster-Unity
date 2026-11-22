@@ -57,6 +57,9 @@ namespace Mahjong
 
         public bool CoversSomething(int i) => Present[i] && Any(covered[i], Present);
 
+        /// <summary>True if another tile is lying on top of this one.</summary>
+        public bool IsCovered(int i) => Any(coverers[i], Present);
+
         /// <summary>How buried a tile is: 2 per tile on top of it, +1 if both sides are blocked.</summary>
         public int BlockScore(int i)
         {

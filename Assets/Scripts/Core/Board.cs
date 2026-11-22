@@ -9,6 +9,7 @@ namespace Mahjong
         public readonly Slot[] Slots;
         public readonly int[] Kinds;
         public readonly bool[] Present;
+        public readonly bool[] Frozen;      // iced tiles can't be picked until a touching tile is cleared
 
         readonly int[][] coverers;          // tiles on higher layers overlapping this one
         readonly int[][] covered;           // tiles this one sits on top of
@@ -22,6 +23,7 @@ namespace Mahjong
             int n = Slots.Length;
             Kinds = new int[n];
             Present = new bool[n];
+            Frozen = new bool[n];
             for (int i = 0; i < n; i++) Present[i] = true;
 
             var cov = new List<int>[n]; var und = new List<int>[n]; var l = new List<int>[n]; var r = new List<int>[n];
@@ -55,6 +57,18 @@ namespace Mahjong
 
         public bool IsFree(int i) => IsFree(i, Present);
 
+        /// <summary>Free and not frozen: the player can pick it.</summary>
+        public bool IsPickable(int i) => IsFree(i) && !Frozen[i];
+
+        /// <summary>Tiles touching this one: left/right neighbours and tiles directly above or below.</summary>
+        public IEnumerable<int> Touching(int i)
+        {
+            foreach (int j in lefts[i]) yield return j;
+            foreach (int j in rights[i]) yield return j;
+            foreach (int j in coverers[i]) yield return j;
+            foreach (int j in covered[i]) yield return j;
+        }
+
         public bool CoversSomething(int i) => Present[i] && Any(covered[i], Present);
 
         /// <summary>True if another tile is lying on top of this one.</summary>
@@ -82,7 +96,7 @@ namespace Mahjong
         public List<int> FreeTiles()
         {
             var list = new List<int>();
-            for (int i = 0; i < Count; i++) if (IsFree(i)) list.Add(i);
+            for (int i = 0; i < Count; i++) if (IsPickable(i)) list.Add(i);
             return list;
         }
 
@@ -93,7 +107,7 @@ namespace Mahjong
             var waiting = new Dictionary<int, int>();
             for (int i = 0; i < Count; i++)
             {
-                if (!IsFree(i)) continue;
+                if (!IsPickable(i)) continue;
                 if (waiting.TryGetValue(Kinds[i], out int other)) { pairs.Add((other, i)); waiting.Remove(Kinds[i]); }
                 else waiting[Kinds[i]] = i;
             }
@@ -108,14 +122,15 @@ namespace Mahjong
             return true;
         }
 
-        public struct Snapshot { public int[] kinds; public bool[] present; }
+        public struct Snapshot { public int[] kinds; public bool[] present; public bool[] frozen; }
 
-        public Snapshot Save() => new Snapshot { kinds = (int[])Kinds.Clone(), present = (bool[])Present.Clone() };
+        public Snapshot Save() => new Snapshot { kinds = (int[])Kinds.Clone(), present = (bool[])Present.Clone(), frozen = (bool[])Frozen.Clone() };
 
         public void Load(Snapshot s)
         {
             Array.Copy(s.kinds, Kinds, Kinds.Length);
             Array.Copy(s.present, Present, Present.Length);
+            if (s.frozen != null) Array.Copy(s.frozen, Frozen, Frozen.Length);
         }
     }
 

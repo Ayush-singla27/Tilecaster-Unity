@@ -40,7 +40,10 @@ namespace Mahjong
             public float baseY;
         }
         readonly Slot[] slots = new Slot[GameState.AbilityCount];
-        Text undoCount, shuffleCount;
+        Text undoCount, shuffleCount, hintCount;
+        Image hintImg;
+        GameObject hintChip;
+        RectTransform lastCombo;
         Image undoImg, shuffleImg;
 
         public static GameUI Create(GameController game)
@@ -97,8 +100,12 @@ namespace Mahjong
             Img(top, "hud_panel", Color.white, true, true);
             var menu = Rect("Menu", top, V(0, 0.5f), V(0, 0.5f), V(0.5f, 0.5f), V(37, 0), V(46, 46));
             Img(menu, "hud_menu"); Clickable(menu, () => game.Pause());
-            var restart = Rect("Restart", top, V(1, 0.5f), V(1, 0.5f), V(0.5f, 0.5f), V(-37, 0), V(46, 46));
-            Img(restart, "hud_restart"); Clickable(restart, () => game.RestartLevel());
+            var hint = Rect("Hint", top, V(1, 0.5f), V(1, 0.5f), V(0.5f, 0.5f), V(-37, 0), V(46, 46));
+            hintImg = Img(hint, "hud_hint"); Clickable(hint, () => game.UseHint());
+            var hchip = Rect("Count", hint, V(1, 1), V(1, 1), V(0.5f, 0.5f), V(-3, -3), V(20, 18));
+            Img(hchip, "chip_gold", Color.white, true);
+            hintCount = Label(hchip, "3", TileArt.CinzelBold, 11, Ink, V(0.5f, 0.5f), V(0, 0.5f), V(20, 18));
+            hintChip = hchip.gameObject;
             levelText = Label(top, "L E V E L  1", TileArt.CinzelSemi, 11, Gold, V(0.5f, 1), V(0, -17), V(220, 16));
             movesText = Label(top, "", TileArt.CinzelBold, 28, Ivory, V(0.5f, 0.5f), V(0, 1), V(240, 36));
             var track = Rect("Track", top, V(0.5f, 0), V(0.5f, 0), V(0.5f, 0.5f), V(0, 13), V(150, 5));
@@ -221,6 +228,49 @@ namespace Mahjong
             shuffleCount.text = shuffles.ToString();
             undoImg.color = undos > 0 ? Color.white : new Color(1, 1, 1, 0.4f);
             shuffleImg.color = shuffles > 0 ? Color.white : new Color(1, 1, 1, 0.4f);
+        }
+
+        public void SetHints(int n)
+        {
+            hintCount.text = n.ToString();
+            hintChip.SetActive(n > 0);
+            hintImg.color = n > 0 ? Color.white : new Color(1, 1, 1, 0.4f);
+        }
+
+        /// <summary>Floating "Combo xN" text at a screen position.</summary>
+        public void Combo(int n, Vector3 screenPos)
+        {
+            Vector2 local;
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(hud, screenPos, null, out local);
+            float half = hud.rect.width / 2f - 115f;
+            local.x = Mathf.Clamp(local.x, -half, half);
+            if (lastCombo != null) Destroy(lastCombo.gameObject);
+            var rt = Rect("Combo", hud, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), local + V(0, 40), V(220, 40));
+            string col = n >= 5 ? "#ffb25c" : n >= 3 ? "#ffe08a" : "#fbf3df";
+            var t = Label(rt, "<color=" + col + ">COMBO ×" + n + "</color>", TileArt.CinzelBold, n >= 5 ? 24 : 20, Ivory, V(0.5f, 0.5f), Vector2.zero, V(220, 40));
+            var sh = rt.gameObject.AddComponent<Shadow>();
+            sh.effectColor = new Color(0, 0, 0, 0.6f); sh.effectDistance = new Vector2(1.5f, -2f);
+            var cg = rt.gameObject.AddComponent<CanvasGroup>();
+            cg.blocksRaycasts = false; t.raycastTarget = false;
+            lastCombo = rt;
+            StartCoroutine(ComboRoutine(rt, cg));
+        }
+
+        System.Collections.IEnumerator ComboRoutine(RectTransform rt, CanvasGroup cg)
+        {
+            Vector2 start = rt.anchoredPosition;
+            const float dur = 0.9f;
+            for (float t = 0; t < dur; t += Time.unscaledDeltaTime)
+            {
+                if (rt == null) yield break;
+                float k = t / dur;
+                rt.anchoredPosition = start + V(0, 50 * (1 - (1 - k) * (1 - k)));
+                float pop = k < 0.15f ? Mathf.Lerp(0.6f, 1.15f, k / 0.15f) : Mathf.Lerp(1.15f, 1f, Mathf.Clamp01((k - 0.15f) / 0.2f));
+                rt.localScale = Vector3.one * pop;
+                cg.alpha = k < 0.65f ? 1 : 1 - (k - 0.65f) / 0.35f;
+                yield return null;
+            }
+            if (rt != null) Destroy(rt.gameObject);
         }
 
         public void SetGoal(int stars, string text)
@@ -411,6 +461,7 @@ namespace Mahjong
             { "Match free tiles", "Tap two matching tiles that are free: nothing on top, and an open left or right side.", "tut_free" },
             { "Fewer moves, more stars", "Every match and every ability costs 1 move. Finish within the move limit, and use abilities to save moves for 3 stars.", "tut_stack" },
             { "Earn abilities", "Glowing tiles hold abilities. Clear a glowing tile and its power is yours to use.", "abilities" },
+            { "Frozen tiles", "Iced tiles can't be picked. Clear a tile right beside, on top of or under one to thaw it. Bomb and Seeker break ice too.", "tut_ice" },
             { "Use them well", "", "list" },
         };
 
@@ -421,7 +472,7 @@ namespace Mahjong
             string art = HowPages[page, 2];
             if (art == "list")
             {
-                string[] lines = { "Clears the top tiles in a + shape, plus their partners", "Clears any tile, even a buried one, with its twin", "Matches any two free tiles", "Clears up to 3 free pairs at once" };
+                string[] lines = { "Clears the top tiles in a + shape, plus their partners", "Clears any tile, even a buried or frozen one, with its twin", "Matches any two free tiles", "Clears up to 3 free pairs at once" };
                 for (int i = 0; i < 4; i++)
                 {
                     var row = Rect("Ab", card, V(0.5f, 1), V(0.5f, 1), V(0.5f, 0.5f), V(0, y - 34 - i * 66), V(290, 58));

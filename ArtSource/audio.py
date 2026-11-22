@@ -178,5 +178,21 @@ def sfx():
     x = np.zeros(int(SR * 1.0)); place(x, bell(midi(81), 0.9, 0.5), 0); place(x, bell(midi(86), 0.9, 0.45), 0.09)
     write('sfx_star', reverb(x, 1.0, 0.25), 0.65)
 
-sfx()
-music()
+def sfx_extra():
+    tt = t(0.6)
+    crack = hp(rng.uniform(-1, 1, len(tt)), 3000) * np.exp(-tt * 45) * 0.9
+    tinkle = np.zeros_like(tt)
+    for k in range(6):
+        b = bell(midi(int(rng.choice([96, 98, 100, 103]))), 0.4, 0.25)
+        place(tinkle, b, 0.02 + k * 0.035 + rng.uniform(0, 0.01))
+    write('sfx_thaw', reverb(crack + tinkle, 0.6, 0.2), 0.7)
+    tt = t(0.5); x = bell(midi(83), 0.5, 0.5) + bell(midi(90), 0.5, 0.35) * np.concatenate([np.zeros(int(0.08 * SR)), np.ones(len(tt) - int(0.08 * SR))])
+    write('sfx_hint', reverb(x, 0.6, 0.25), 0.55)
+
+import sys
+if len(sys.argv) > 1 and sys.argv[1] == 'extra':
+    sfx_extra()
+else:
+    sfx()
+    sfx_extra()
+    music()

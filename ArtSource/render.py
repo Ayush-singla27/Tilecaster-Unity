@@ -27,6 +27,8 @@ ICON = {
  'home': '<path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>',
  'levels': '<rect x="4" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.2"/>',
  'info': '<circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.5v.1"/>',
+ 'hint': '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 00-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0012 3z"/>',
+ 'snow': '<path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7"/><path d="M9.5 3.8L12 6l2.5-2.2M9.5 20.2L12 18l2.5 2.2M4 10.2l3.3-.6L6 6.5M20 13.8l-3.3.6 1.3 3.1M4 13.8l3.3.6L6 17.5M20 10.2l-3.3-.6L18 6.5"/>',
 }
 def svg(name, size, color, sw=2):
     return f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="{sw}" stroke-linecap="round" stroke-linejoin="round" style="display:block;color:{color}">{ICON[name]}</svg>'
@@ -153,6 +155,17 @@ add('vignette_top', 390, 140, 2, abs_(0, 0, 390, 140, 'background:linear-gradien
 mini = lambda x, y, k, dim=False: abs_(x, y, 54, 70, TILE_BODY + ('filter:brightness(.72);' if dim else ''), face(k))
 add('tut_free', 200, 100, 3, mini(8, 14, 28) + mini(68, 14, 30, True) + mini(128, 14, 28) + abs_(14, 4, 42, 4, 'background:#7be08a;border-radius:2px') + abs_(134, 4, 42, 4, 'background:#7be08a;border-radius:2px'))
 add('tut_stack', 160, 110, 3, mini(20, 30, 4, True) + mini(74, 30, 13, True) + mini(41, 14, 31) )
+
+# ------------------------------------------------------------------ v6: ice, hint
+ICE = ('border-radius:8px;background:linear-gradient(160deg,rgba(225,245,255,.78) 0%,rgba(160,210,245,.55) 45%,rgba(120,185,235,.62) 100%);'
+       'border:1.5px solid rgba(240,252,255,.95);box-shadow:inset 0 0 6px 2px rgba(255,255,255,.75),inset 0 -6px 10px rgba(90,160,220,.35)')
+crack = ('<svg width="54" height="70" viewBox="0 0 54 70" style="position:absolute;left:0;top:0" fill="none" stroke="rgba(255,255,255,.95)" stroke-width="1.2" stroke-linecap="round">'
+         '<path d="M6 10l9 8 4-3 7 9"/><path d="M48 58l-8-7-5 4-6-8"/><path d="M40 8l-3 9 5 4"/><path d="M8 52l7-3 2 6"/></svg>')
+add('tile_ice', 60, 78, 4, abs_(0, 0, 54, 70, ICE, crack + abs_(36, 4, 14, 14, '', svg('snow', 14, 'rgba(255,255,255,.95)', 2))), pivot=(27 / 60, 1 - 35 / 78), folder='tiles')
+add('fx_shard', 20, 20, 4, bx(10, 10, 14, 18, 'background:linear-gradient(160deg,#ffffff,#9fd4f5);clip-path:polygon(50% 0,100% 40%,70% 100%,10% 80%,0 30%)'), folder='tiles')
+add('hud_hint', 46, 46, 3, circ(23, 23, 46, 'display:flex;align-items:center;justify-content:center;border:1.5px solid rgba(226,189,98,.75);background:radial-gradient(circle at 40% 30%,#173f33,#061611)', svg('hint', 20, GOLD)))
+add('icon_hint', 24, 24, 4, svg('hint', 24, '#ffffff', 2), folder='ui')
+add('tut_ice', 200, 100, 3, mini(10, 14, 31) + abs_(70, 14, 54, 70, '', abs_(0, 0, 54, 70, TILE_BODY, face(27)) + abs_(0, 0, 54, 70, ICE, crack)) + mini(130, 14, 31) )
 
 # ------------------------------------------------------------------ app icon (1024, scale 1)
 big_tile = lambda x, y, k, rot, sc: f'<div style="position:absolute;left:{x}px;top:{y}px;width:54px;height:70px;transform:rotate({rot}deg) scale({sc});transform-origin:center">' + abs_(0, 0, 54, 70, TILE_BODY, face(k)) + '</div>'

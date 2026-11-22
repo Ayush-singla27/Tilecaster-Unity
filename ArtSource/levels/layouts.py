@@ -13,6 +13,16 @@ L['gate'] = [(0,0,0,"XXX..XXX|XXX..XXX|XXXXXXXX|XXX..XXX|XXX..XXX|XXX..XXX"), (1
 L['flower'] = [(0,0,0,"..XXXX..|.XXXXXX.|XXXXXXXX|XXXXXXXX|.XXXXXX.|..XXXX.."), (1,5,3,"XXX|XXX"), (1,4,0,"XX"), (1,4,10,"XX"), (1,0,4,"X|X"), (1,14,4,"X|X"), (2,7,4,"X|X")]
 L['dragon'] = [(0,0,0,"XXXXXXXX|XXXXXXXX|XXXXXXXX|XXXXXXXX|XXXXXXXX|XXXXXXXX|XXXXXXXX"), (1,2,2,"XXXXXX|XXXXXX|XXXXXX|XXXXXX|XXXXXX"), (2,4,4,"XXXX|XXXX|XXXX"), (3,6,6,"XX"), (3,5,7,"")]
 
+L['lotus'] = [(0,0,0,"X..XX..X|XX.XX.XX|XXXXXXXX|.XXXXXX.|..XXXX.."), (1,2,3,"XXXXXX|.XXXX."), (2,4,3,"XXXX")]
+L['pinwheel'] = [(0,0,0,"XXX.....|XXX..XXX|..XXXX..|..XXXX..|XXX..XXX|.....XXX"), (1,4,4,"XX|XX"), (1,0,0,"XX"), (1,10,10,"XX")]
+L['mountain'] = [(0,0,0,"XXXXXXXX|XXXXXXXX|XXXXXXXX|XXXXXXXX|XXXXXXXX|XXXXXXXX"), (1,2,0,"XXXXXX|XXXXXX|XXXXXX|XXXXXX"), (2,4,0,"XXXX|XXXX|XXXX"), (3,6,0,"XX|XX")]
+L['bridge'] = [(0,0,0,"XX....XX|XX....XX|XXXXXXXX|XXXXXXXX|XX....XX|XX....XX"), (1,0,4,"XXXXXXXX|XXXXXXXX"), (2,2,5,"XXXXXX"), (1,0,0,"XX....XX"), (1,0,10,"XX....XX")]
+L['crown'] = [(0,0,0,"X.X..X.X|XXXXXXXX|XXXXXXXX|XXXXXXXX|XXXXXXXX"), (1,0,2,"X.X..X.X|XXXXXXXX|.XXXXXX."), (2,0,2,"X.X..X.X"), (2,4,4,"XXXX")]
+L['fan'] = [(0,0,0,"XXXXXXXX|XXXXXXXX|.XXXXXX.|..XXXX..|...XX..."), (1,1,1,"XXXXXXX|.XXXXX.|..XXX.."), (2,4,2,"XXXX"), (3,7,2,"X")]
+L['waves'] = [(0,0,0,"XX..XX..|XXXXXXXX|..XX..XX|XXXXXXXX|XX..XX..|XXXXXXXX"), (1,0,2,"XXXXXXXX"), (1,0,6,"XXXXXXXX"), (1,0,10,"XXXXXXXX"), (2,2,6,"XXXXXX")]
+L['temple'] = [(0,0,0,"XXXXXXXX|XXXXXXXX|XXXXXXXX|XXXXXXXX|XXXXXXXX"), (1,1,1,"XXXXXXX|XXXXXXX|XXXXXXX|XXXXXXX"), (2,2,2,"XXXXXX|XXXXXX|XXXXXX"), (3,3,3,"XXXXX|XXXXX"), (4,6,4,"XX")]
+L['xcross'] = [(0,0,0,"XX....XX|.XX..XX.|..XXXX..|..XXXX..|.XX..XX.|XX....XX"), (1,4,4,"XX|XX"), (1,0,0,"XX....XX"), (1,0,10,"XX....XX"), (2,5,5,"XX")]
+
 def slots(spec):
     out = []
     for z, dx, dy, rows in spec:

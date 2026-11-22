@@ -441,6 +441,22 @@
    ]
   },
   {
+   "name": "ui/hud_hint",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/tut_ice",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
    "name": "tiles/tile_00",
    "ppu": 200,
    "pivot": [
@@ -914,6 +930,30 @@
   },
   {
    "name": "ui/icon_lock",
+   "ppu": 400,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "tiles/tile_ice",
+   "ppu": 200,
+   "pivot": [
+    0.45,
+    0.5512820512820513
+   ]
+  },
+  {
+   "name": "tiles/fx_shard",
+   "ppu": 200,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/icon_hint",
    "ppu": 400,
    "pivot": [
     0.5,

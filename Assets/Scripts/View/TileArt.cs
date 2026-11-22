@@ -43,6 +43,8 @@ namespace Mahjong
         public static Sprite Ring => Get("tiles/fx_ring");
         public static Sprite Flash => Get("tiles/fx_flash");
         public static Sprite Badge(Ability a) => Get("tiles/badge_" + Key(a));
+        public static Sprite Ice => Get("tiles/tile_ice");
+        public static Sprite Shard => Get("tiles/fx_shard");
         public static Sprite UI(string name) => Get("ui/" + name);
 
         static readonly Dictionary<string, Font> fonts = new Dictionary<string, Font>();

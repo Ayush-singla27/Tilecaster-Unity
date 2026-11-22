@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Mahjong
 {
-    public enum Sfx { Tap, Match, Blocked, Earn, Bomb, Seeker, Wild, Sweep, Shuffle, Undo, Button, Arm, Win, Lose, Star }
+    public enum Sfx { Tap, Match, Blocked, Earn, Bomb, Seeker, Wild, Sweep, Shuffle, Undo, Button, Arm, Win, Lose, Star, Thaw, Hint }
 
     /// <summary>Player settings saved in PlayerPrefs.</summary>
     public static class Settings
@@ -26,6 +26,7 @@ namespace Mahjong
             { Sfx.Tap, 0.55f }, { Sfx.Match, 0.9f }, { Sfx.Blocked, 0.6f }, { Sfx.Earn, 0.9f }, { Sfx.Bomb, 1f },
             { Sfx.Seeker, 0.8f }, { Sfx.Wild, 0.8f }, { Sfx.Sweep, 0.85f }, { Sfx.Shuffle, 0.7f }, { Sfx.Undo, 0.6f },
             { Sfx.Button, 0.45f }, { Sfx.Arm, 0.6f }, { Sfx.Win, 0.9f }, { Sfx.Lose, 0.8f }, { Sfx.Star, 0.75f },
+            { Sfx.Thaw, 0.7f }, { Sfx.Hint, 0.6f },
         };
 
         AudioSource music, sfx;
@@ -82,6 +83,14 @@ namespace Mahjong
             if (Instance == null || !Settings.Sound) return;
             if (!Instance.clips.TryGetValue(s, out var clip) || clip == null) return;
             Instance.sfx.pitch = 1f + Random.Range(-pitchJitter, pitchJitter);
+            Instance.sfx.PlayOneShot(clip, Volume[s]);
+        }
+
+        public static void PlayPitch(Sfx s, float pitch)
+        {
+            if (Instance == null || !Settings.Sound) return;
+            if (!Instance.clips.TryGetValue(s, out var clip) || clip == null) return;
+            Instance.sfx.pitch = pitch;
             Instance.sfx.PlayOneShot(clip, Volume[s]);
         }
 

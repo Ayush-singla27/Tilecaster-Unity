@@ -12,6 +12,7 @@ namespace Mahjong
         public readonly List<int> Removed = new List<int>();
         public readonly List<Ability> Granted = new List<Ability>();
         public readonly List<int> Changed = new List<int>();   // tiles whose kind changed (Wild, Shuffle, Undo)
+        public readonly List<int> Thawed = new List<int>();    // tiles whose ice broke
         public static ActionResult Fail(string msg) => new ActionResult { Ok = false, Message = msg };
     }
 
@@ -31,7 +32,7 @@ namespace Mahjong
         public int MoveLimit;
         public int MovesUsed;
         public readonly int[] Charges = new int[AbilityCount];
-        public int Shuffles, Undos;
+        public int Shuffles, Undos, Hints;
         public readonly int[] Power;          // ability index per tile, or -1
         public readonly bool[] PowerClaimed;
 
@@ -61,10 +62,12 @@ namespace Mahjong
             Array.Copy(level.StartCharges, Charges, AbilityCount);
             Shuffles = level.Shuffles;
             Undos = level.Undos;
+            Hints = level.Hints;
             Power = new int[Board.Count];
             PowerClaimed = new bool[Board.Count];
             for (int i = 0; i < Power.Length; i++) Power[i] = -1;
             PlacePowers(solution);
+            PlaceIce(solution);
             Solution.AddRange(solution);
         }
 
@@ -91,13 +94,41 @@ namespace Mahjong
             for (int i = 0; i < abilities.Count && i < buried.Count; i++) Power[buried[i]] = abilities[i];
         }
 
+        /// <summary>
+        /// Ice goes only on tiles that, in the known solution, have a touching tile cleared before them.
+        /// So replaying the solution always thaws each frozen tile before it is needed: the level stays solvable.
+        /// </summary>
+        void PlaceIce(List<(int, int)> solution)
+        {
+            if (Level.FrozenTiles <= 0) return;
+            var step = new int[Board.Count];
+            for (int p = 0; p < solution.Count; p++) { step[solution[p].Item1] = p; step[solution[p].Item2] = p; }
+            var visible = new List<int>();
+            var hidden = new List<int>();
+            for (int i = 0; i < Board.Count; i++)
+            {
+                if (Power[i] >= 0) continue;
+                int earliest = int.MaxValue;
+                foreach (int j in Board.Touching(i)) earliest = Math.Min(earliest, step[j]);
+                if (earliest >= step[i]) continue;
+                (Board.IsCovered(i) ? hidden : visible).Add(i);
+            }
+            DealGenerator.Shuffle(visible, rng);
+            DealGenerator.Shuffle(hidden, rng);
+            visible.AddRange(hidden);
+            for (int k = 0; k < Level.FrozenTiles && k < visible.Count; k++) Board.Frozen[visible[k]] = true;
+        }
+
         void Push() => history.Push(Board.Save());
 
         void Remove(int t, ActionResult r)
         {
             if (!Board.Present[t]) return;
             Board.Present[t] = false;
+            Board.Frozen[t] = false;
             r.Removed.Add(t);
+            foreach (int j in Board.Touching(t))
+                if (Board.Present[j] && Board.Frozen[j]) { Board.Frozen[j] = false; r.Thawed.Add(j); }
             if (HasPower(t))
             {
                 PowerClaimed[t] = true;
@@ -167,6 +198,7 @@ namespace Mahjong
         public ActionResult Match(int a, int b)
         {
             if (a == b || !Board.IsFree(a) || !Board.IsFree(b)) return ActionResult.Fail("Those tiles aren't free.");
+            if (Board.Frozen[a] || Board.Frozen[b]) return ActionResult.Fail("That tile is frozen. Clear a tile touching it.");
             if (Board.Kinds[a] != Board.Kinds[b]) return ActionResult.Fail("Those tiles don't match.");
             Push();
             var r = new ActionResult { Ok = true };
@@ -263,7 +295,7 @@ namespace Mahjong
         /// <summary>Wild: match any two free tiles. A leftover tile is re-labelled so every kind stays paired.</summary>
         public ActionResult Wild(int a, int b)
         {
-            if (a == b || !Board.IsFree(a) || !Board.IsFree(b)) return ActionResult.Fail("Pick two free tiles.");
+            if (a == b || !Board.IsPickable(a) || !Board.IsPickable(b)) return ActionResult.Fail("Pick two free tiles that aren't frozen.");
             if (Board.Kinds[a] == Board.Kinds[b]) return Match(a, b);
             if (Charges[(int)Ability.Wild] <= 0) return ActionResult.Fail("No Wild charges.");
             Push();
@@ -342,6 +374,20 @@ namespace Mahjong
             var r = new ActionResult { Ok = true, Message = "Undone. Moves and abilities are not refunded." };
             for (int i = 0; i < Board.Count; i++) r.Changed.Add(i);
             return r;
+        }
+
+        /// <summary>Hint: a pair the player can match right now (does not cost a move).</summary>
+        public bool UseHint(out int a, out int b)
+        {
+            a = b = -1;
+            if (Hints <= 0) return false;
+            var pairs = Board.FreePairs();
+            if (pairs.Count == 0) return false;
+            (a, b) = pairs[0];
+            foreach (var p in pairs)
+                if (IsSolvableAfter(new HashSet<int> { p.a, p.b })) { (a, b) = p; break; }
+            Hints--;
+            return true;
         }
 
         // ---------------- queries ----------------

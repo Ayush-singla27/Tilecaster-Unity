@@ -10,12 +10,12 @@ namespace Mahjong
     /// </summary>
     public class GameController : MonoBehaviour
     {
-        const float StepX = TileArt.FaceWorldW / 2f, StepY = TileArt.FaceWorldH / 2f, LayerOffset = 0.09f;
+        const float StepX = TileArt.FaceWorldW / 2f, StepY = TileArt.FaceWorldH / 2f, LayerOffset = 0.15f;
         const float XRaySeconds = 4f, HintSeconds = 3f;
         static readonly Color Selected = new Color(1f, 0.85f, 0.35f);
         static readonly Color SwapPick = new Color(0.55f, 0.85f, 1f);
         static readonly Color HintCol = new Color(0.55f, 1f, 0.55f);
-        static readonly Color Blocked = new Color(0.80f, 0.80f, 0.78f);
+        static readonly Color Blocked = new Color(0.74f, 0.74f, 0.72f);
 
         Camera cam;
         GameUI ui;
@@ -46,6 +46,7 @@ namespace Mahjong
         void Awake()
         {
             Application.targetFrameRate = 60;
+            Application.runInBackground = true;
             cam = Camera.main;
             if (cam == null) cam = new GameObject("Main Camera", typeof(Camera)) { tag = "MainCamera" }.GetComponent<Camera>();
             cam.orthographic = true;

@@ -109,7 +109,7 @@ namespace Mahjong
                 abilityCount[i] = Label(badge, "0", 46, Color.white, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(76, 76), FontStyle.Bold);
             }
 
-            var toast = Box("Toast", hud, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 290), new Vector2(940, 100), new Color(0, 0, 0, 0.75f), false);
+            var toast = Box("Toast", hud, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -205), new Vector2(940, 100), new Color(0, 0, 0, 0.75f), false);
             toastGroup = toast.gameObject.AddComponent<CanvasGroup>();
             toastGroup.alpha = 0; toastGroup.blocksRaycasts = false;
             toastText = Label(toast, "", 36, Color.white, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900, 100));

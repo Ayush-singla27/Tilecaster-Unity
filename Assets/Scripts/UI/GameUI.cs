@@ -9,13 +9,7 @@ namespace Mahjong
     /// <summary>All UI is built in code: HUD, ability bar, toast, panels and level select.</summary>
     public class GameUI : MonoBehaviour
     {
-        public static readonly string[] AbilityNames = { "Hint", "Undo", "Shuffle", "X-Ray", "Lift", "Swap", "Magnet" };
-        static readonly Color[] AbilityColors =
-        {
-            new Color(0.95f, 0.70f, 0.20f), new Color(0.55f, 0.60f, 0.70f), new Color(0.35f, 0.65f, 0.95f),
-            new Color(0.60f, 0.45f, 0.90f), new Color(0.30f, 0.75f, 0.60f), new Color(0.95f, 0.50f, 0.35f),
-            new Color(0.90f, 0.30f, 0.45f),
-        };
+        static readonly Color ToolColor = new Color(0.30f, 0.42f, 0.40f);
         static readonly Color Bar = new Color(0.04f, 0.12f, 0.10f, 0.92f);
         static readonly Color Gold = new Color(1f, 0.82f, 0.25f);
 
@@ -25,9 +19,13 @@ namespace Mahjong
         Text levelText, movesText, tilesText, toastText;
         CanvasGroup toastGroup;
         float toastUntil;
-        readonly Image[] abilityBg = new Image[7];
-        readonly Text[] abilityCount = new Text[7];
-        readonly Outline[] abilityOutline = new Outline[7];
+        readonly Image[] abilityBg = new Image[GameState.AbilityCount];
+        readonly Image[] abilityIcon = new Image[GameState.AbilityCount];
+        readonly Text[] abilityCount = new Text[GameState.AbilityCount];
+        readonly Outline[] abilityOutline = new Outline[GameState.AbilityCount];
+        readonly RectTransform[] abilityRect = new RectTransform[GameState.AbilityCount];
+        Text shuffleText, undoText;
+        Image shuffleBg, undoBg;
         Rect lastSafe;
 
         public static GameUI Create(GameController game)
@@ -91,23 +89,33 @@ namespace Mahjong
             movesText = Label(top, "Moves", 54, Color.white, new Vector2(0.5f, 1), new Vector2(0, -100), new Vector2(560, 70), FontStyle.Bold);
             tilesText = Label(top, "", 28, new Color(1, 1, 1, 0.6f), new Vector2(0.5f, 1), new Vector2(0, -155), new Vector2(500, 40));
 
-            var bottom = Box("AbilityBar", hud, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), Vector2.zero, new Vector2(0, 250), Bar, false);
-            for (int i = 0; i < 7; i++)
+            var bottom = Box("AbilityBar", hud, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), Vector2.zero, new Vector2(0, 260), Bar, false);
+            for (int i = 0; i < GameState.AbilityCount; i++)
             {
                 int idx = i;
-                float x = (i + 0.5f) / 7f;
-                var b = Box("Ability_" + AbilityNames[i], bottom, new Vector2(x, 0.5f), new Vector2(x, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 10), new Vector2(140, 170), AbilityColors[i], true);
-                var btn = b.gameObject.AddComponent<Button>();
-                btn.onClick.AddListener(() => game.UseAbility((Ability)idx));
+                float x = (i + 0.5f) / 6f;
+                var b = Box("Ability_" + GameState.AbilityNames[i], bottom, new Vector2(x, 0.5f), new Vector2(x, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 8), new Vector2(160, 200), new Color(1, 1, 1, 0.10f), true);
+                b.gameObject.AddComponent<Button>().onClick.AddListener(() => game.UseAbility((Ability)idx));
+                abilityRect[i] = b;
                 abilityBg[i] = b.GetComponent<Image>();
                 abilityOutline[i] = b.gameObject.AddComponent<Outline>();
                 abilityOutline[i].effectColor = Color.white;
                 abilityOutline[i].effectDistance = new Vector2(5, -5);
                 abilityOutline[i].enabled = false;
-                Label(b, AbilityNames[i], 27, Color.white, new Vector2(0.5f, 0), new Vector2(0, 32), new Vector2(150, 40), FontStyle.Bold);
-                var badge = Box("Badge", b, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -60), new Vector2(76, 76), new Color(0, 0, 0, 0.30f), false);
-                abilityCount[i] = Label(badge, "0", 46, Color.white, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(76, 76), FontStyle.Bold);
+                var icon = Box("Icon", b, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -72), new Vector2(112, 112), Color.white, false);
+                abilityIcon[i] = icon.GetComponent<Image>();
+                abilityIcon[i].sprite = TileArt.AbilityIcon((Ability)i);
+                abilityIcon[i].type = Image.Type.Simple;
+                Label(b, GameState.AbilityNames[i], 28, Color.white, new Vector2(0.5f, 0), new Vector2(0, 30), new Vector2(160, 40), FontStyle.Bold);
+                var badge = Box("Count", b, new Vector2(1, 1), new Vector2(1, 1), new Vector2(0.5f, 0.5f), new Vector2(-18, -18), new Vector2(60, 60), new Color(0.08f, 0.08f, 0.08f, 0.9f), false);
+                abilityCount[i] = Label(badge, "0", 36, Color.white, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(60, 60), FontStyle.Bold);
             }
+            var shuffle = MakeButton(bottom, "Shuffle", ToolColor, new Vector2(4.5f / 6f, 0.5f), new Vector2(0, 8), new Vector2(160, 200), () => game.UseShuffle(), 30);
+            shuffleBg = shuffle.GetComponent<Image>();
+            shuffleText = shuffle.GetComponentInChildren<Text>();
+            var undo = MakeButton(bottom, "Undo", ToolColor, new Vector2(5.5f / 6f, 0.5f), new Vector2(0, 8), new Vector2(160, 200), () => game.UseUndo(), 30);
+            undoBg = undo.GetComponent<Image>();
+            undoText = undo.GetComponentInChildren<Text>();
 
             var toast = Box("Toast", hud, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -205), new Vector2(940, 100), new Color(0, 0, 0, 0.75f), false);
             toastGroup = toast.gameObject.AddComponent<CanvasGroup>();
@@ -117,20 +125,40 @@ namespace Mahjong
 
         public void ShowHud(bool on) => hud.gameObject.SetActive(on);
 
-        public void SetHud(int level, int movesLeft, int tilesLeft, int[] charges, Ability? armed, bool magnetArmed)
+        public void SetHud(int level, int movesLeft, int tilesLeft, int[] charges, int shuffles, int undos, Ability? armed)
         {
             levelText.text = "Level " + level;
             movesText.text = movesLeft + (movesLeft == 1 ? " move left" : " moves left");
             movesText.color = movesLeft <= 3 ? new Color(1f, 0.45f, 0.40f) : Color.white;
             tilesText.text = tilesLeft + " tiles";
-            for (int i = 0; i < 7; i++)
+            for (int i = 0; i < GameState.AbilityCount; i++)
             {
+                bool on = armed.HasValue && (int)armed.Value == i;
+                bool has = charges[i] > 0;
                 abilityCount[i].text = charges[i].ToString();
-                bool on = (armed.HasValue && (int)armed.Value == i) || (i == (int)Ability.Magnet && magnetArmed);
                 abilityOutline[i].enabled = on;
-                Color c = AbilityColors[i];
-                abilityBg[i].color = charges[i] > 0 || on ? (on ? Color.Lerp(c, Color.white, 0.35f) : c) : new Color(0.3f, 0.3f, 0.3f);
+                Color c = TileArt.AbilityColors[i];
+                abilityBg[i].color = on ? Color.Lerp(c, Color.white, 0.25f) : has ? new Color(c.r, c.g, c.b, 0.55f) : new Color(1, 1, 1, 0.08f);
+                abilityIcon[i].color = has || on ? Color.white : new Color(1, 1, 1, 0.3f);
             }
+            shuffleText.text = "Shuffle\n" + shuffles;
+            undoText.text = "Undo\n" + undos;
+            shuffleBg.color = shuffles > 0 ? ToolColor : new Color(0.25f, 0.25f, 0.25f);
+            undoBg.color = undos > 0 ? ToolColor : new Color(0.25f, 0.25f, 0.25f);
+        }
+
+        /// <summary>Bounce an ability button when it gets a new charge.</summary>
+        public void Punch(Ability a) => StartCoroutine(PunchRoutine(abilityRect[(int)a]));
+
+        System.Collections.IEnumerator PunchRoutine(RectTransform rt)
+        {
+            const float dur = 0.45f;
+            for (float t = 0; t < dur; t += Time.unscaledDeltaTime)
+            {
+                rt.localScale = Vector3.one * (1f + 0.3f * Mathf.Sin(t / dur * Mathf.PI));
+                yield return null;
+            }
+            rt.localScale = Vector3.one;
         }
 
         public void Toast(string msg, float seconds = 2.2f)

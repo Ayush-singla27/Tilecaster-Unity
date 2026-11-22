@@ -169,6 +169,81 @@ namespace Mahjong
             return rounded;
         }
 
+        // ---------- abilities ----------
+        public static readonly Color[] AbilityColors =
+        {
+            new Color(0.93f, 0.33f, 0.22f),   // Bomb
+            new Color(0.56f, 0.38f, 0.92f),   // Seeker
+            new Color(0.98f, 0.68f, 0.10f),   // Wild
+            new Color(0.10f, 0.66f, 0.78f),   // Sweep
+        };
+        static Sprite[] icons;
+        static Sprite powerRing, fxRing;
+
+        /// <summary>Round badge icon for an ability (used on power tiles and buttons).</summary>
+        public static Sprite AbilityIcon(Ability a)
+        {
+            if (icons == null) icons = new Sprite[GameState.AbilityCount];
+            int i = (int)a;
+            if (icons[i] != null) return icons[i];
+            var p = new Painter(96, 96);
+            Color c = AbilityColors[i];
+            p.Circle(48, 48, 46, Color.white);
+            p.Circle(48, 48, 41, c);
+            Color w = Color.white;
+            switch (a)
+            {
+                case Ability.Bomb:
+                    p.Circle(44, 54, 21, w);
+                    p.Polygon(new[] { new Vector2(52, 36), new Vector2(60, 22), new Vector2(66, 26), new Vector2(58, 40) }, w);
+                    p.Circle(66, 20, 7, new Color(1f, 0.85f, 0.2f));
+                    p.Circle(37, 47, 5, new Color(1, 1, 1, 0.0f));
+                    break;
+                case Ability.Seeker:
+                    p.Circle(42, 42, 20, w);
+                    p.Circle(42, 42, 12, c);
+                    p.Polygon(new[] { new Vector2(54, 58), new Vector2(60, 52), new Vector2(76, 68), new Vector2(70, 74) }, w);
+                    break;
+                case Ability.Wild:
+                {
+                    var pts = new Vector2[10];
+                    for (int k = 0; k < 10; k++)
+                    {
+                        float ang = -Mathf.PI / 2 + k * Mathf.PI / 5;
+                        float r = k % 2 == 0 ? 32 : 13;
+                        pts[k] = new Vector2(48 + Mathf.Cos(ang) * r, 51 + Mathf.Sin(ang) * r);
+                    }
+                    p.Polygon(pts, w);
+                    break;
+                }
+                case Ability.Sweep:
+                    p.Polygon(new[] { new Vector2(54, 14), new Vector2(28, 52), new Vector2(45, 52), new Vector2(38, 82), new Vector2(68, 40), new Vector2(51, 40), new Vector2(60, 14) }, w);
+                    break;
+            }
+            icons[i] = Sprite.Create(p.ToTexture(), new Rect(0, 0, 96, 96), new Vector2(0.5f, 0.5f), 170);
+            return icons[i];
+        }
+
+        /// <summary>White outline the size of a tile face; tinted with the ability colour on power tiles.</summary>
+        public static Sprite PowerRing()
+        {
+            if (powerRing != null) return powerRing;
+            var p = new Painter(W, H);
+            p.RoundRectOutline(0, 0, FaceW - 1, FaceH - 1, 14, 7, Color.white);
+            powerRing = Sprite.Create(p.ToTexture(), new Rect(0, 0, W, H), new Vector2((FaceW / 2f) / W, (H - FaceH / 2f) / H), PPU);
+            return powerRing;
+        }
+
+        /// <summary>Soft white ring used for blast / pulse effects.</summary>
+        public static Sprite FxRing()
+        {
+            if (fxRing != null) return fxRing;
+            var p = new Painter(128, 128);
+            p.RoundRectOutline(4, 4, 123, 123, 60, 10, Color.white);
+            fxRing = Sprite.Create(p.ToTexture(), new Rect(0, 0, 128, 128), new Vector2(0.5f, 0.5f), 100);
+            return fxRing;
+        }
+
         // ---------- tiny software painter ----------
         class Painter
         {
@@ -208,6 +283,23 @@ namespace Mahjong
                     float dist = Mathf.Sqrt(qx * qx + qy * qy) - r;
                     float edge = Mathf.Min(px0 - x0, x1 + 1 - px0, py0 - y0, y1 + 1 - py0);
                     float cov = Mathf.Clamp01(0.5f - dist) * Mathf.Clamp01(edge + 0.5f);
+                    Blend(x, y, c, cov);
+                }
+            }
+
+            public void RoundRectOutline(float x0, float y0, float x1, float y1, float r, float thickness, Color c)
+            {
+                for (int y = Mathf.FloorToInt(y0); y <= Mathf.CeilToInt(y1); y++)
+                for (int x = Mathf.FloorToInt(x0); x <= Mathf.CeilToInt(x1); x++)
+                {
+                    float px0 = x + 0.5f, py0 = y + 0.5f;
+                    float qx = Mathf.Max(x0 + r - px0, 0, px0 - (x1 + 1 - r));
+                    float qy = Mathf.Max(y0 + r - py0, 0, py0 - (y1 + 1 - r));
+                    float outside = Mathf.Sqrt(qx * qx + qy * qy) - r;
+                    float edge = Mathf.Min(px0 - x0, x1 + 1 - px0, py0 - y0, y1 + 1 - py0);
+                    float d = Mathf.Max(outside, -Mathf.Min(edge, r));
+                    if (qx > 0 || qy > 0) d = outside; else d = -edge;
+                    float cov = Mathf.Clamp01(0.5f - d) * Mathf.Clamp01(d + thickness + 0.5f);
                     Blend(x, y, c, cov);
                 }
             }

@@ -8,8 +8,7 @@ namespace Mahjong
     {
         public readonly Slot[] Slots;
         public readonly int[] Kinds;
-        public readonly bool[] Present;     // on the board (not removed, not in the tray)
-        public int TrayTile = -1;           // tile held by the Lift tray, or -1
+        public readonly bool[] Present;
 
         readonly int[][] coverers;          // tiles on higher layers overlapping this one
         readonly int[][] covered;           // tiles this one sits on top of
@@ -54,43 +53,66 @@ namespace Mahjong
         public bool IsFree(int i, bool[] present) =>
             present[i] && !Any(coverers[i], present) && (!Any(lefts[i], present) || !Any(rights[i], present));
 
-        public bool IsSelectable(int i) => i == TrayTile || IsFree(i, Present);
+        public bool IsFree(int i) => IsFree(i, Present);
 
-        /// <summary>True if this tile is lying on top of another tile still on the board (used by X-Ray).</summary>
         public bool CoversSomething(int i) => Present[i] && Any(covered[i], Present);
+
+        /// <summary>How buried a tile is: 2 per tile on top of it, +1 if both sides are blocked.</summary>
+        public int BlockScore(int i)
+        {
+            int s = 0;
+            foreach (int j in coverers[i]) if (Present[j]) s += 2;
+            if (Any(lefts[i], Present) && Any(rights[i], Present)) s += 1;
+            return s;
+        }
 
         public int Remaining
         {
             get
             {
-                int c = TrayTile >= 0 ? 1 : 0;
+                int c = 0;
                 foreach (bool p in Present) if (p) c++;
                 return c;
             }
         }
 
-        public bool FindPair(out int a, out int b)
+        public List<int> FreeTiles()
         {
-            var firstOfKind = new Dictionary<int, int>();
-            for (int i = 0; i < Count; i++)
-            {
-                if (!IsSelectable(i)) continue;
-                if (firstOfKind.TryGetValue(Kinds[i], out int other)) { a = other; b = i; return true; }
-                firstOfKind[Kinds[i]] = i;
-            }
-            a = b = -1;
-            return false;
+            var list = new List<int>();
+            for (int i = 0; i < Count; i++) if (IsFree(i)) list.Add(i);
+            return list;
         }
 
-        public struct Snapshot { public int[] kinds; public bool[] present; public int tray; }
+        /// <summary>All disjoint pairs that can be matched right now.</summary>
+        public List<(int a, int b)> FreePairs()
+        {
+            var pairs = new List<(int, int)>();
+            var waiting = new Dictionary<int, int>();
+            for (int i = 0; i < Count; i++)
+            {
+                if (!IsFree(i)) continue;
+                if (waiting.TryGetValue(Kinds[i], out int other)) { pairs.Add((other, i)); waiting.Remove(Kinds[i]); }
+                else waiting[Kinds[i]] = i;
+            }
+            return pairs;
+        }
 
-        public Snapshot Save() => new Snapshot { kinds = (int[])Kinds.Clone(), present = (bool[])Present.Clone(), tray = TrayTile };
+        public bool FindPair(out int a, out int b)
+        {
+            var pairs = FreePairs();
+            if (pairs.Count == 0) { a = b = -1; return false; }
+            a = pairs[0].a; b = pairs[0].b;
+            return true;
+        }
+
+        public struct Snapshot { public int[] kinds; public bool[] present; }
+
+        public Snapshot Save() => new Snapshot { kinds = (int[])Kinds.Clone(), present = (bool[])Present.Clone() };
 
         public void Load(Snapshot s)
         {
             Array.Copy(s.kinds, Kinds, Kinds.Length);
             Array.Copy(s.present, Present, Present.Length);
-            TrayTile = s.tray;
         }
     }
 

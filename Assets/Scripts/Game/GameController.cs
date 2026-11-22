@@ -8,15 +8,16 @@ namespace Mahjong
     /// <summary>Unity side of a level: input, visuals and flow. All rules live in GameState.</summary>
     public class GameController : MonoBehaviour
     {
-        const float StepX = TileArt.FaceWorldW / 2f, StepY = TileArt.FaceWorldH / 2f, LayerOffset = 0.15f;
-        static readonly Color Selected = new Color(1f, 0.85f, 0.35f);
-        static readonly Color WildPick = new Color(1f, 0.75f, 0.30f);
-        static readonly Color BombPreview = new Color(1f, 0.55f, 0.45f);
-        static readonly Color Blocked = new Color(0.74f, 0.74f, 0.72f);
+        const float StepX = TileArt.FaceWorldW / 2f, StepY = TileArt.FaceWorldH / 2f;
+        static readonly Color SelectGlow = new Color(1f, 0.84f, 0.42f);
+        static readonly Color BlastGlow = new Color(1f, 0.48f, 0.27f);
+        static readonly Color BlastTint = new Color(1f, 0.45f, 0.2f, 0.32f);
+        static readonly Color Blocked = new Color(0.80f, 0.78f, 0.74f);
 
         Camera cam;
         GameUI ui;
         Transform boardRoot;
+        SpriteRenderer background;
         readonly List<TileView> views = new List<TileView>();
 
         GameState state;
@@ -25,7 +26,8 @@ namespace Mahjong
         Vector2 contentMin, contentMax;
         int lastW, lastH;
 
-        int selected = -1, wildFirst = -1, lastStars;
+        int selected = -1, wildFirst = -1, bombCenter = -1, lastStars;
+        HashSet<int> bombPreview;
         Ability? armed;
         bool finished;
 
@@ -43,6 +45,9 @@ namespace Mahjong
             cam.backgroundColor = new Color(0.07f, 0.29f, 0.23f);
             cam.transform.position = new Vector3(0, 0, -10);
             boardRoot = new GameObject("Board").transform;
+            background = new GameObject("Background").AddComponent<SpriteRenderer>();
+            background.sprite = TileArt.UI("bg");
+            background.sortingOrder = -32000;
             ui = GameUI.Create(this);
             OpenMenu();
         }
@@ -55,6 +60,9 @@ namespace Mahjong
             ui.HidePanel();
             ui.ShowHud(false);
             boardRoot.gameObject.SetActive(false);
+            cam.orthographicSize = 5f;
+            cam.transform.position = new Vector3(0, 0, -10);
+            FitBackground();
             ui.ShowLevelSelect(Unlocked, StarsOf);
         }
 
@@ -65,9 +73,11 @@ namespace Mahjong
             CancelInvoke();
             level = LevelDatabase.Get(number);
             state = new GameState(level, level.Seed);
-            selected = wildFirst = -1;
+            selected = wildFirst = bombCenter = -1;
+            bombPreview = null;
             armed = null;
             finished = false;
+            ui.HideBanner();
             BuildViews();
             InLevel = true;
             ui.HideLevelSelect();
@@ -89,7 +99,7 @@ namespace Mahjong
             for (int i = 0; i < board.Count; i++)
             {
                 Slot s = board.Slots[i];
-                var p = new Vector3(s.x * StepX - s.z * LayerOffset, -s.y * StepY + s.z * LayerOffset, 0);
+                var p = new Vector3(s.x * StepX - s.z * TileArt.LayerX, -s.y * StepY + s.z * TileArt.LayerY, 0);
                 boardPos[i] = p;
                 minX = Mathf.Min(minX, p.x - StepX); maxX = Mathf.Max(maxX, p.x + StepX + 0.1f);
                 minY = Mathf.Min(minY, p.y - StepY - 0.1f); maxY = Mathf.Max(maxY, p.y + StepY);
@@ -105,10 +115,12 @@ namespace Mahjong
                 if (i >= board.Count) { v.gameObject.SetActive(false); continue; }
                 v.Index = i;
                 v.Renderer.sprite = TileArt.Face(board.Kinds[i]);
-                v.Place(boardPos[i], SortOrder(i));
+                v.Place(boardPos[i], SortOrder(i), LayerBase(i));
                 v.Appear();
             }
         }
+
+        int LayerBase(int i) => state.Board.Slots[i].z * 3000;
 
         int SortOrder(int i)
         {
@@ -121,11 +133,22 @@ namespace Mahjong
             lastW = Screen.width; lastH = Screen.height;
             float aspect = (float)Screen.width / Mathf.Max(1, Screen.height);
             float w = contentMax.x - contentMin.x, h = contentMax.y - contentMin.y;
-            const float usableH = 0.62f, usableW = 0.94f, centerY = 0.52f;
+            const float usableH = 0.56f, usableW = 0.92f, centerY = 0.505f;
             float size = Mathf.Max(h / usableH / 2f, w / usableW / 2f / aspect);
             cam.orthographicSize = size;
             float cx = (contentMin.x + contentMax.x) / 2f, cy = (contentMin.y + contentMax.y) / 2f;
             cam.transform.position = new Vector3(cx, cy - (centerY - 0.5f) * 2f * size, -10);
+            FitBackground();
+        }
+
+        void FitBackground()
+        {
+            if (background.sprite == null) return;
+            float h = cam.orthographicSize * 2f, w = h * cam.aspect;
+            Vector2 sz = background.sprite.bounds.size;
+            float k = Mathf.Max(w / sz.x, h / sz.y);
+            background.transform.localScale = new Vector3(k, k, 1);
+            background.transform.position = new Vector3(cam.transform.position.x, cam.transform.position.y, 5);
         }
 
         // ---------------- input ----------------
@@ -166,24 +189,33 @@ namespace Mahjong
         {
             if (!InLevel || finished) return;
             var board = state.Board;
-            if (i < 0) { selected = -1; wildFirst = -1; Refresh(); return; }
+            if (i < 0) { selected = -1; if (armed == null) wildFirst = -1; Refresh(); return; }
 
             switch (armed)
             {
                 case Ability.Bomb:
-                    armed = null;
-                    Apply(state.Bomb(i), boardPos[i]);
+                    if (bombCenter != i)
+                    {
+                        bombCenter = i;
+                        bombPreview = state.BombTargets(i);
+                        ui.ShowBanner(Ability.Bomb, "Tap again to detonate (" + bombPreview.Count + " tiles)");
+                        Refresh();
+                        return;
+                    }
+                    Vector3 at = boardPos[i];
+                    CancelArmed();
+                    Apply(state.Bomb(i), at);
                     return;
                 case Ability.Seeker:
-                    armed = null;
+                    CancelArmed();
                     Apply(state.Seek(i), null);
                     return;
                 case Ability.Wild:
                     if (!board.IsFree(i)) { views[i].Shake(); return; }
-                    if (wildFirst < 0) { wildFirst = i; ui.Toast("Now tap any other free tile."); Refresh(); return; }
-                    if (wildFirst == i) { wildFirst = -1; Refresh(); return; }
+                    if (wildFirst < 0) { wildFirst = i; ui.ShowBanner(Ability.Wild, "Now tap any other free tile"); Refresh(); return; }
+                    if (wildFirst == i) { wildFirst = -1; ui.ShowBanner(Ability.Wild, "Tap any two free tiles"); Refresh(); return; }
                     int first = wildFirst;
-                    wildFirst = -1; armed = null;
+                    CancelArmed();
                     Apply(state.Wild(first, i), null);
                     return;
             }
@@ -198,6 +230,8 @@ namespace Mahjong
         {
             if (!r.Ok) { ui.Toast(r.Message); Refresh(); return false; }
             if (blastAt.HasValue) StartCoroutine(BlastFx(blastAt.Value, r.Removed.Count));
+            int sparks = r.Removed.Count > 6 ? 2 : 6;
+            foreach (int t in r.Removed) StartCoroutine(SparkFx(boardPos[t], sparks));
             foreach (int c in r.Changed)
             {
                 views[c].Renderer.sprite = TileArt.Face(state.Board.Kinds[c]);
@@ -228,25 +262,35 @@ namespace Mahjong
         {
             if (!InLevel || finished) return;
             ui.HidePanel();
-            if (armed == a) { armed = null; wildFirst = -1; Refresh(); return; }
+            if (armed == a) { CancelArmed(); Refresh(); return; }
             if (state.Charges[(int)a] <= 0)
             {
                 ui.Toast("No " + GameState.AbilityNames[(int)a] + " yet. Clear a glowing " + GameState.AbilityNames[(int)a] + " tile to earn one.");
                 return;
             }
-            selected = wildFirst = -1;
+            CancelArmed();
+            selected = -1;
             switch (a)
             {
-                case Ability.Bomb: armed = a; ui.Toast("Tap where to drop the Bomb."); break;
-                case Ability.Seeker: armed = a; ui.Toast("Tap ANY tile, even a blocked one. Its twin gets pulled out."); break;
-                case Ability.Wild: armed = a; ui.Toast("Tap any two free tiles. They don't need to match."); break;
-                case Ability.Sweep: armed = null; Apply(state.Sweep(), null); return;
+                case Ability.Bomb: armed = a; ui.ShowBanner(a, "Tap where to drop the Bomb"); break;
+                case Ability.Seeker: armed = a; ui.ShowBanner(a, "Tap any tile, even a buried one"); break;
+                case Ability.Wild: armed = a; ui.ShowBanner(a, "Tap any two free tiles"); break;
+                case Ability.Sweep: Apply(state.Sweep(), null); return;
             }
             Refresh();
         }
 
-        public void UseShuffle() { if (InLevel && !finished) { ui.HidePanel(); armed = null; Apply(state.Shuffle(), null); } }
-        public void UseUndo() { if (InLevel && !finished) { ui.HidePanel(); armed = null; Apply(state.Undo(), null); } }
+        public void CancelArmed()
+        {
+            armed = null;
+            wildFirst = bombCenter = -1;
+            bombPreview = null;
+            ui.HideBanner();
+            if (state != null && InLevel) Refresh();
+        }
+
+        public void UseShuffle() { if (InLevel && !finished) { ui.HidePanel(); CancelArmed(); Apply(state.Shuffle(), null); } }
+        public void UseUndo() { if (InLevel && !finished) { ui.HidePanel(); CancelArmed(); Apply(state.Undo(), null); } }
 
         // ---------------- end states ----------------
         void Win()
@@ -294,42 +338,77 @@ namespace Mahjong
         void Refresh(bool animate = true)
         {
             var board = state.Board;
-            HashSet<int> preview = null;
+            var onBoard = new int[GameState.AbilityCount];
             for (int i = 0; i < board.Count; i++)
             {
                 var v = views[i];
                 if (!board.Present[i]) { v.Vanish(animate); continue; }
                 if (!v.gameObject.activeSelf || v.Vanishing) v.Appear();
-                v.Place(boardPos[i], SortOrder(i));
-                Color tint = board.IsFree(i) || armed == Ability.Seeker || armed == Ability.Bomb ? Color.white : Blocked;
-                if (i == wildFirst) tint = WildPick;
-                if (i == selected) tint = Selected;
-                if (preview != null && preview.Contains(i)) tint = BombPreview;
-                v.SetLook(tint, 1f, !board.IsFree(i));
-                v.SetPower(state.HasPower(i) ? state.Power[i] : -1);
+                v.Place(boardPos[i], SortOrder(i), LayerBase(i));
+                bool free = board.IsFree(i);
+                Color face = free || armed == Ability.Seeker || armed == Ability.Bomb ? Color.white : Blocked;
+                Color? glow = null, tint = null;
+                if (i == selected || i == wildFirst) glow = SelectGlow;
+                if (bombPreview != null && bombPreview.Contains(i)) { glow = BlastGlow; tint = BlastTint; }
+                int power = state.HasPower(i) ? state.Power[i] : -1;
+                if (power >= 0) onBoard[power]++;
+                v.SetLook(face, glow, tint, power, !free);
             }
-            ui.SetHud(level.Number, state.MovesLeft, board.Remaining, state.Charges, state.Shuffles, state.Undos, armed);
+            ui.SetHud(level.Number, state.MovesLeft, board.Remaining, board.Count, state.Charges, onBoard, state.Shuffles, state.Undos, armed);
+        }
+
+        SpriteRenderer Fx(Sprite s, Vector3 pos, int order)
+        {
+            var sr = new GameObject("Fx").AddComponent<SpriteRenderer>();
+            sr.transform.SetParent(boardRoot, false);
+            sr.transform.localPosition = pos;
+            sr.sprite = s;
+            sr.sortingOrder = order;
+            return sr;
         }
 
         IEnumerator BlastFx(Vector3 pos, int count)
         {
-            var go = new GameObject("BlastFx");
-            go.transform.SetParent(boardRoot, false);
-            go.transform.localPosition = pos;
-            var sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = TileArt.FxRing();
-            sr.sortingOrder = 32000;
-            Color c = TileArt.AbilityColors[(int)Ability.Bomb];
-            const float dur = 0.45f;
+            var flash = Fx(TileArt.Flash, pos, 32001);
+            var ring = Fx(TileArt.Ring, pos, 32002);
+            const float dur = 0.55f;
             for (float t = 0; t < dur; t += Time.deltaTime)
             {
                 float k = t / dur;
-                go.transform.localScale = Vector3.one * Mathf.Lerp(0.5f, 4.5f, k);
-                sr.color = new Color(1f, 0.62f, 0.18f, 1 - k);
+                ring.transform.localScale = Vector3.one * Mathf.Lerp(0.3f, 3.2f, 1 - (1 - k) * (1 - k));
+                ring.color = new Color(1, 1, 1, 1 - k);
+                flash.transform.localScale = Vector3.one * Mathf.Lerp(1.2f, 3.5f, k);
+                flash.color = new Color(1, 1, 1, Mathf.Clamp01(1.4f - k * 2f));
                 yield return null;
             }
-            Destroy(go);
-            ui.Toast("Boom! " + count + " tiles cleared.", 1.6f);
+            Destroy(flash.gameObject); Destroy(ring.gameObject);
+            ui.Toast("Boom! " + count + " tiles cleared", 1.6f);
+        }
+
+        IEnumerator SparkFx(Vector3 pos, int n)
+        {
+            var parts = new SpriteRenderer[n];
+            var dirs = new Vector3[n];
+            for (int k = 0; k < n; k++)
+            {
+                parts[k] = Fx(TileArt.Spark, pos, 32000);
+                float ang = (k + Random.value * 0.6f) / n * Mathf.PI * 2f;
+                dirs[k] = new Vector3(Mathf.Cos(ang), Mathf.Sin(ang), 0) * Random.Range(0.6f, 1.1f);
+            }
+            const float dur = 0.5f;
+            for (float t = 0; t < dur; t += Time.deltaTime)
+            {
+                float k = t / dur;
+                for (int j = 0; j < n; j++)
+                {
+                    parts[j].transform.localPosition = pos + dirs[j] * (1 - (1 - k) * (1 - k));
+                    parts[j].transform.localScale = Vector3.one * (1.2f - k) * 0.9f;
+                    parts[j].transform.localRotation = Quaternion.Euler(0, 0, k * 180f);
+                    parts[j].color = new Color(1, 1, 1, 1 - k);
+                }
+                yield return null;
+            }
+            foreach (var p in parts) Destroy(p.gameObject);
         }
 
         // ---------------- progress ----------------

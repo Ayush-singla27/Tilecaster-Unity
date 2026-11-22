@@ -1,0 +1,160 @@
+import json, asyncio, os
+from playwright.async_api import async_playwright
+
+FONT_DIR = '/home/claude/art/fonts'
+OUT = '/home/claude/art/out'
+GOLD = '#e2bd62'
+ICON = {
+ 'bomb': '<circle cx="10" cy="14" r="7"/><path d="M14.5 9.5l3-3"/><path d="M19 3.5l1.5-1M20.5 7h1.5M17 2.5V1"/>',
+ 'seeker': '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>',
+ 'wild': '<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>',
+ 'sweep': '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+ 'shuffle': '<path d="M3 7h4l10 10h4"/><path d="M3 17h4l3-3"/><path d="M14 10l3-3h4"/><path d="M18 4l3 3-3 3"/><path d="M18 14l3 3-3 3"/>',
+ 'undo': '<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/>',
+ 'menu': '<path d="M4 7h16M4 12h16M4 17h16"/>',
+ 'restart': '<path d="M3 12a9 9 0 109-9"/><path d="M3 4v5h5"/>',
+ 'lock': '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
+}
+def svg(name, size, color, sw=2):
+    return f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="{sw}" stroke-linecap="round" stroke-linejoin="round" style="display:block">{ICON[name]}</svg>'
+
+ABIL = {'bomb': ('#ff9a6b', '#c9381a', '#ff7a45'), 'seeker': ('#c4adff', '#5a37c9', '#9b7bff'),
+        'wild': ('#ffe08a', '#c98a0c', '#f5b83a'), 'sweep': ('#7fe6f2', '#11899d', '#36c6da')}
+
+assets = []   # dict(name, w, h, scale, ppu, html, border=[l,b,r,t] css px, pivot=[x,y])
+def add(name, w, h, scale, html, border=None, pivot=(0.5, 0.5), folder='ui'):
+    assets.append(dict(name=f'{folder}/{name}', w=w, h=h, scale=scale, html=html, border=border, pivot=list(pivot)))
+
+def abs_(x, y, w, h, style, inner=''):
+    return f'<div style="position:absolute;left:{x}px;top:{y}px;width:{w}px;height:{h}px;box-sizing:border-box;{style}">{inner}</div>'
+
+# ------------------------------------------------------------------ tiles (world, scale 4, ppu 200)
+PIPS = {1:[[1,1]],2:[[1,0],[1,2]],3:[[0,0],[1,1],[2,2]],4:[[0,0],[2,0],[0,2],[2,2]],5:[[0,0],[2,0],[1,1],[0,2],[2,2]],6:[[0,0],[2,0],[0,1],[2,1],[0,2],[2,2]],7:[[0,0],[2,0],[0,1],[1,1],[2,1],[0,2],[2,2]],8:[[0,0],[2,0],[0,1],[2,1],[0,2],[2,2],[0,3],[2,3]],9:[[0,0],[1,0],[2,0],[0,1],[1,1],[2,1],[0,2],[1,2],[2,2]]}
+def pip(n, c, r): return (13 + c * 14, 11 + r * 16) if n == 8 else (13 + c * 14, 15 + r * 20)
+def circ(x, y, s, st, inner=''): return abs_(x - s / 2, y - s / 2, s, s, 'border-radius:50%;' + st, inner)
+def bx(x, y, w, h, st): return abs_(x - w / 2, y - h / 2, w, h, st)
+CN = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九']
+SERIF = "font-family:'NotoSC',serif;font-weight:800;"
+
+def face(kind):
+    if kind < 9:
+        n = kind + 1
+        if n == 1: return circ(27, 35, 32, 'background:radial-gradient(circle,#b3261e 0 17%,#fffaf0 18% 30%,#1d4f91 31% 50%,#fffaf0 51% 60%,#2e7d4f 61% 100%);box-shadow:inset 0 -1px 1px rgba(0,0,0,.25)')
+        out = ''
+        for i, (c, r) in enumerate(PIPS[n]):
+            x, y = pip(n, c, r)
+            col = '#b3261e' if (n == 5 and i == 2) or (n == 7 and i == 3) or (n == 9 and i in (3, 4, 5)) else '#1d4f91'
+            if n == 3 and i == 1: col = '#b3261e'
+            if n == 6 and r > 0: col = '#b3261e'
+            s = 11 if n == 8 else 12.5
+            out += circ(x, y, s, f'background:radial-gradient(circle,{col} 0 22%,#fffaf0 23% 40%,{col} 41% 100%);box-shadow:inset 0 -0.6px 0.6px rgba(0,0,0,.3)')
+        return out
+    if kind < 18:
+        n = kind - 8
+        stick = lambda x, y, w, h: bx(x, y, w, h, 'border-radius:3px;background:linear-gradient(90deg,#0f5233,#33a86d 45%,#5fd194 55%,#0f5233)') + bx(x, y, w + 1, 1.4, 'background:#0b3f27;border-radius:1px')
+        if n == 1:
+            return bx(27, 35, 12, 42, 'border-radius:6px;background:linear-gradient(90deg,#0f5233,#33a86d 45%,#5fd194 55%,#0f5233)') + bx(27, 25, 14, 2, 'background:#0b3f27') + bx(27, 45, 14, 2, 'background:#0b3f27') + circ(27, 15, 6, 'background:#b3261e')
+        out = ''
+        for i, (c, r) in enumerate(PIPS[n]):
+            x, y = pip(n, c, r)
+            out += stick(x, y, 6.5, 14 if n == 8 else 17.5)
+        if n in (5, 7, 9):  # one red stick for variety
+            c, r = PIPS[n][len(PIPS[n]) // 2]; x, y = pip(n, c, r)
+            out += bx(x, y, 6.5, 17.5, 'border-radius:3px;background:linear-gradient(90deg,#7a1712,#d9473d 50%,#7a1712)')
+        return out
+    if kind < 27:
+        n = kind - 17
+        return (abs_(0, 3, 54, 28, SERIF + 'font-size:22px;line-height:28px;text-align:center;color:#17181c', CN[n]) +
+                abs_(0, 30, 54, 34, SERIF + 'font-size:27px;line-height:34px;text-align:center;color:#b3261e', '萬'))
+    if kind < 31:
+        return abs_(0, 13, 54, 44, SERIF + 'font-size:36px;line-height:44px;text-align:center;color:#141b2d', '東南西北'[kind - 27])
+    d = kind - 31
+    if d == 0: return abs_(0, 12, 54, 46, SERIF + 'font-weight:900;font-size:38px;line-height:46px;text-align:center;color:#b3261e', '中')
+    if d == 1: return abs_(0, 12, 54, 46, SERIF + 'font-weight:900;font-size:36px;line-height:46px;text-align:center;color:#1f7a4d', '發')
+    return bx(27, 35, 34, 46, 'border:3px solid #1d4f91;border-radius:4px;box-shadow:inset 0 0 0 3px #fffaf0,inset 0 0 0 5px #1d4f91')
+
+TILE_BODY = 'border-radius:8px;background:linear-gradient(155deg,#fffdf7 0%,#f7eedb 65%,#ecdcbc 100%);border:1px solid #eadfc6;box-shadow:inset 0 1px 0 #fff,inset 0 -2px 3px rgba(150,110,50,.14),3px 4px 0 #c99b5c,4px 6px 0 #8f6a3a;overflow:hidden;'
+for k in range(34):
+    add(f'tile_{k:02d}', 60, 78, 4, abs_(0, 0, 54, 70, TILE_BODY, face(k)), pivot=(27 / 60, 1 - 35 / 78), folder='tiles')
+add('tile_glow', 94, 110, 4, abs_(20, 20, 54, 70, 'border-radius:9px;box-shadow:0 0 0 2.5px #fff,0 0 12px 5px rgba(255,255,255,.85)'), folder='tiles')
+add('tile_shadow', 90, 106, 4, abs_(18, 18, 54, 70, 'border-radius:10px;background:rgba(0,0,0,.6);filter:blur(6px)'), folder='tiles')
+add('tile_tint', 60, 78, 4, abs_(0, 0, 54, 70, 'border-radius:8px;background:#fff'), pivot=(27 / 60, 1 - 35 / 78), folder='tiles')
+for a, c in ABIL.items():
+    add(f'badge_{a}', 30, 30, 4, circ(15, 15, 25, f'display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 35% 30%,{c[0]},{c[1]});border:2px solid #f5d06b;box-shadow:0 1.5px 3px rgba(0,0,0,.55)', svg(a, 14, '#fff', 2.4)), folder='tiles')
+add('fx_spark', 24, 24, 4, bx(12, 12, 20, 20, 'background:radial-gradient(circle,#fff 0 15%,#ffe9a8 30%,#f5c64f 60%);clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%)'), folder='tiles')
+add('fx_ring', 128, 128, 2, circ(64, 64, 104, 'border:7px solid #ffd27a;box-shadow:0 0 14px 4px #ff9a45,inset 0 0 14px 4px #ff9a45'), folder='tiles')
+add('fx_flash', 128, 128, 2, circ(64, 64, 120, 'background:radial-gradient(circle,rgba(255,240,200,1) 0,rgba(255,170,80,.7) 35%,rgba(255,120,40,0) 70%)'), folder='tiles')
+
+# ------------------------------------------------------------------ UI (scale 3, ppu 300)
+add('bg', 390, 844, 2, abs_(0, 0, 390, 844,
+    "background:radial-gradient(ellipse 120% 70% at 50% 40%,rgba(255,255,255,.07),rgba(0,0,0,0) 60%),radial-gradient(ellipse 90% 60% at 50% 42%,#14614b 0%,#0b3f31 55%,#052219 100%)"),
+    folder='ui')
+assets[-1]['html'] += abs_(0, 0, 390, 844, "opacity:.22;mix-blend-mode:overlay;background-image:url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>\")")
+assets[-1]['html'] += abs_(0, 0, 390, 844, "background:radial-gradient(ellipse 75% 60% at 50% 45%,rgba(0,0,0,0) 55%,rgba(0,0,0,.45) 100%)")
+
+add('hud_panel', 120, 84, 3, abs_(0, 0, 120, 84, 'border-radius:20px;background:linear-gradient(180deg,rgba(3,20,15,.9),rgba(3,20,15,.7));border:1px solid rgba(226,189,98,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.08)'), border=[22, 22, 22, 22])
+for n in ('menu', 'restart'):
+    add(f'hud_{n}', 46, 46, 3, circ(23, 23, 46, f'display:flex;align-items:center;justify-content:center;border:1.5px solid rgba(226,189,98,.75);background:radial-gradient(circle at 40% 30%,#173f33,#061611)', svg(n, 20, GOLD)))
+add('bar_track', 12, 6, 3, abs_(0, 0, 12, 6, 'border-radius:3px;background:rgba(255,255,255,.14)'), border=[3, 3, 3, 3])
+add('bar_fill', 12, 6, 3, abs_(0, 0, 12, 6, 'border-radius:3px;background:linear-gradient(180deg,#f7dc8a,#c9962e)'), border=[3, 3, 3, 3])
+add('tray_panel', 140, 150, 3, abs_(0, 0, 140, 150, 'border-radius:26px;background:linear-gradient(180deg,#12382d 0%,#0a231b 100%);border:1px solid rgba(226,189,98,.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.10),inset 0 -12px 24px rgba(0,0,0,.35)'), border=[30, 30, 30, 30])
+add('divider', 4, 84, 3, abs_(1, 0, 2, 84, 'background:linear-gradient(180deg,rgba(226,189,98,0),rgba(226,189,98,.55),rgba(226,189,98,0))'))
+CARD = 'border-radius:9px;background:linear-gradient(155deg,#fffdf7 0%,#f6edd9 70%,#ead9b8 100%);border:1px solid #e9dcc0;box-shadow:inset 0 1px 0 #fff,3px 4px 0 #c99b5c,4px 6px 0 #8f6a3a;'
+for a, c in ABIL.items():
+    medal = circ(29, 38, 40, f'display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 35% 30%,{c[0]},{c[1]});box-shadow:inset 0 -3px 0 rgba(0,0,0,.2),0 2px 4px rgba(0,0,0,.25)', svg(a, 22, '#fff', 2.4))
+    add(f'card_{a}', 64, 84, 3, abs_(0, 0, 58, 76, CARD) + medal, pivot=(29 / 64, 1 - 38 / 84))
+    add(f'card_empty_{a}', 64, 84, 3, abs_(0, 0, 58, 76, 'border-radius:9px;border:1.5px dashed rgba(226,189,98,.6);background:rgba(255,255,255,.035);display:flex;align-items:center;justify-content:center', svg(a, 28, 'rgba(226,189,98,.5)', 1.8)), pivot=(29 / 64, 1 - 38 / 84))
+add('card_back', 64, 84, 3, abs_(0, 0, 58, 76, 'border-radius:9px;background:#e9dcbf;border:1px solid #c9ab76;box-shadow:2px 3px 0 #a9824a'), pivot=(29 / 64, 1 - 38 / 84))
+add('card_glow', 98, 116, 3, abs_(20, 20, 58, 76, 'border-radius:10px;box-shadow:0 0 0 3px #fff,0 0 20px 6px rgba(255,255,255,.8)'))
+add('chip_gold', 24, 24, 3, abs_(0, 0, 24, 24, 'border-radius:12px;background:linear-gradient(180deg,#f7dc8a,#c9962e);border:1.5px solid #6e4f12'), border=[11, 11, 11, 11])
+add('chip_dark', 32, 16, 3, abs_(0, 0, 32, 16, 'border-radius:8px;background:#0a231b;border:1px solid rgba(226,189,98,.5)'), border=[7, 7, 7, 7])
+for t in ('undo', 'shuffle'):
+    add(f'tool_{t}', 44, 44, 3, circ(22, 22, 44, f'display:flex;align-items:center;justify-content:center;border:1.5px solid rgba(226,189,98,.8);background:radial-gradient(circle at 40% 30%,#1d4a3c,#081a14)', svg(t, 20, '#e9d391')))
+add('banner', 342, 44, 3, abs_(0, 0, 342, 44, 'border-radius:22px;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.62) 20%,rgba(255,255,255,.62) 80%,rgba(255,255,255,0))'))
+add('toast', 60, 36, 3, abs_(0, 0, 60, 36, 'border-radius:18px;background:rgba(3,20,15,.88);border:1px solid rgba(226,189,98,.6)'), border=[17, 17, 17, 17])
+add('panel_card', 120, 120, 3, abs_(0, 0, 120, 120, 'border-radius:26px;background:linear-gradient(180deg,#14402f,#0a231b);border:1.5px solid rgba(226,189,98,.85);box-shadow:inset 0 0 0 6px #0d2c22,inset 0 0 0 7px rgba(226,189,98,.35)'), border=[32, 32, 32, 32])
+add('btn_gold', 120, 52, 3, abs_(0, 0, 120, 52, 'border-radius:26px;background:linear-gradient(180deg,#fbe39a 0%,#e2b552 45%,#b9862a 100%);border:1.5px solid #6e4f12;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -2px 0 rgba(0,0,0,.15)'), border=[26, 25, 26, 25])
+add('btn_dark', 120, 52, 3, abs_(0, 0, 120, 52, 'border-radius:26px;background:rgba(4,22,17,.75);border:1.5px solid rgba(226,189,98,.75)'), border=[26, 25, 26, 25])
+STAR = 'clip-path:polygon(50% 2%,61.5% 36%,97% 36%,68% 57%,79% 92%,50% 71%,21% 92%,32% 57%,3% 36%,38.5% 36%)'
+add('star_full', 48, 48, 3, bx(24, 24, 46, 46, 'background:#7a5410;' + STAR) + bx(24, 25, 38, 38, 'background:linear-gradient(180deg,#fff3c4,#f5c94f 50%,#c98f1f);' + STAR))
+add('star_empty', 48, 48, 3, bx(24, 24, 46, 46, 'background:rgba(226,189,98,.45);' + STAR) + bx(24, 25, 38, 38, 'background:#0b281f;' + STAR))
+add('level_tile', 84, 104, 3, abs_(0, 0, 76, 96, 'border-radius:11px;background:linear-gradient(155deg,#fffdf7 0%,#f6edd9 70%,#ead9b8 100%);border:1px solid #e9dcc0;box-shadow:inset 0 1px 0 #fff,4px 5px 0 #c99b5c,5px 7px 0 #8f6a3a'), pivot=(38 / 84, 1 - 48 / 104))
+add('level_tile_locked', 84, 104, 3, abs_(0, 0, 76, 96, 'border-radius:11px;background:linear-gradient(180deg,#123a2e,#0a231b);border:1.5px dashed rgba(226,189,98,.45);display:flex;align-items:center;justify-content:center', svg('lock', 26, 'rgba(226,189,98,.55)', 1.8)), pivot=(38 / 84, 1 - 48 / 104))
+add('ornament', 220, 14, 3, abs_(0, 6, 96, 2, 'background:linear-gradient(90deg,rgba(226,189,98,0),#e2bd62)') + bx(110, 7, 9, 9, 'background:#e2bd62;transform:rotate(45deg)') + abs_(124, 6, 96, 2, 'background:linear-gradient(90deg,#e2bd62,rgba(226,189,98,0))'))
+add('dot_white', 8, 8, 3, circ(4, 4, 8, 'background:#fff'), border=None)
+
+PAGE = '''<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:'NotoSC';src:url('file://%s/notoserifsc_NotoSerifSC[wght].ttf');font-weight:200 900}
+html,body{margin:0;background:transparent}
+.a{position:relative;overflow:visible}
+</style></head><body>%s</body></html>'''
+
+async def main():
+    manifest = {}
+    async with async_playwright() as p:
+        browser = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--allow-file-access-from-files'])
+        for scale in sorted({a['scale'] for a in assets}):
+            group = [a for a in assets if a['scale'] == scale]
+            body = ''.join(f'<div class="a" id="a{i}" style="width:{a["w"]}px;height:{a["h"]}px;margin:0 0 4px 0">{a["html"]}</div>' for i, a in enumerate(group))
+            path = f'/tmp/render_{scale}.html'
+            open(path, 'w').write(PAGE % (FONT_DIR, body))
+            ctx = await browser.new_context(device_scale_factor=scale, viewport={'width': 600, 'height': 900})
+            page = await ctx.new_page()
+            await page.goto('file://' + path)
+            await page.evaluate('document.fonts.ready')
+            await page.wait_for_timeout(300)
+            for i, a in enumerate(group):
+                out = os.path.join(OUT, a['name'] + '.png')
+                os.makedirs(os.path.dirname(out), exist_ok=True)
+                await page.locator(f'#a{i}').screenshot(path=out, omit_background=True)
+                ppu = scale * (50 if a['name'].startswith('tiles/') else 100)
+                entry = {'ppu': ppu, 'pivot': a['pivot']}
+                if a['border']:
+                    entry['border'] = [b * scale for b in a['border']]
+                manifest[a['name']] = entry
+            await ctx.close()
+        await browser.close()
+    json.dump(manifest, open(os.path.join(OUT, 'manifest.json'), 'w'), indent=1)
+    print(len(manifest), 'assets')
+
+asyncio.run(main())

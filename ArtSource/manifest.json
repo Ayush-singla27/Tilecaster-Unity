@@ -1,0 +1,680 @@
+{
+ "items": [
+  {
+   "name": "tiles/fx_ring",
+   "ppu": 100,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "tiles/fx_flash",
+   "ppu": 100,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/bg",
+   "ppu": 200,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/hud_panel",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    66,
+    66,
+    66,
+    66
+   ]
+  },
+  {
+   "name": "ui/hud_menu",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/hud_restart",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/bar_track",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    9,
+    9,
+    9,
+    9
+   ]
+  },
+  {
+   "name": "ui/bar_fill",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    9,
+    9,
+    9,
+    9
+   ]
+  },
+  {
+   "name": "ui/tray_panel",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    90,
+    90,
+    90,
+    90
+   ]
+  },
+  {
+   "name": "ui/divider",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/card_bomb",
+   "ppu": 300,
+   "pivot": [
+    0.453125,
+    0.5476190476190477
+   ]
+  },
+  {
+   "name": "ui/card_empty_bomb",
+   "ppu": 300,
+   "pivot": [
+    0.453125,
+    0.5476190476190477
+   ]
+  },
+  {
+   "name": "ui/card_seeker",
+   "ppu": 300,
+   "pivot": [
+    0.453125,
+    0.5476190476190477
+   ]
+  },
+  {
+   "name": "ui/card_empty_seeker",
+   "ppu": 300,
+   "pivot": [
+    0.453125,
+    0.5476190476190477
+   ]
+  },
+  {
+   "name": "ui/card_wild",
+   "ppu": 300,
+   "pivot": [
+    0.453125,
+    0.5476190476190477
+   ]
+  },
+  {
+   "name": "ui/card_empty_wild",
+   "ppu": 300,
+   "pivot": [
+    0.453125,
+    0.5476190476190477
+   ]
+  },
+  {
+   "name": "ui/card_sweep",
+   "ppu": 300,
+   "pivot": [
+    0.453125,
+    0.5476190476190477
+   ]
+  },
+  {
+   "name": "ui/card_empty_sweep",
+   "ppu": 300,
+   "pivot": [
+    0.453125,
+    0.5476190476190477
+   ]
+  },
+  {
+   "name": "ui/card_back",
+   "ppu": 300,
+   "pivot": [
+    0.453125,
+    0.5476190476190477
+   ]
+  },
+  {
+   "name": "ui/card_glow",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/chip_gold",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    33,
+    33,
+    33,
+    33
+   ]
+  },
+  {
+   "name": "ui/chip_dark",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    21,
+    21,
+    21,
+    21
+   ]
+  },
+  {
+   "name": "ui/tool_undo",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/tool_shuffle",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/banner",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/toast",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    51,
+    51,
+    51,
+    51
+   ]
+  },
+  {
+   "name": "ui/panel_card",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    96,
+    96,
+    96,
+    96
+   ]
+  },
+  {
+   "name": "ui/btn_gold",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    78,
+    75,
+    78,
+    75
+   ]
+  },
+  {
+   "name": "ui/btn_dark",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    78,
+    75,
+    78,
+    75
+   ]
+  },
+  {
+   "name": "ui/star_full",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/star_empty",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/level_tile",
+   "ppu": 300,
+   "pivot": [
+    0.4523809523809524,
+    0.5384615384615384
+   ]
+  },
+  {
+   "name": "ui/level_tile_locked",
+   "ppu": 300,
+   "pivot": [
+    0.4523809523809524,
+    0.5384615384615384
+   ]
+  },
+  {
+   "name": "ui/ornament",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "ui/dot_white",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "tiles/tile_00",
+   "ppu": 200,
+   "pivot": [
+    0.45,
+    0.5512820512820513
+   ]
+  },
+  {
+   "name": "tiles/tile_01",
+   "ppu": 200,
+   "pivot": [
+    0.45,
+    0.5512820512820513
+   ]
+  },
+  {
+   "name": "tiles/tile_02",
+   "ppu": 200,
+   "pivot": [
+    0.45,
+    0.5512820512820513
+   ]
+  },
+  {
+   "name": "tiles/tile_03",
+   "ppu": 200,
+   "pivot": [
+    0.45,
+    0.5512820512820513
+   ]
+  },
+  {
+   "name": "tiles/tile_04",
+   "ppu": 200,
+   "pivot": [
+    0.45,
+    0.5512820512820513
+   ]
+  },
+  {
+   "name": "tiles/tile_05",
+   "ppu": 200,
+   "pivot": [
+    0.45,
+    0.5512820512820513
+   ]
+  },
+  {
+   "name": "tiles/tile_06",
+   "ppu": 200,
+   "pivot": [
+    0.45,
+    0.5512820512820513
+   ]
+  },
+  {
+   "name": "tiles/tile_07",
+   "ppu": 200,
+   "pivot": [
+    0.45,
+    0.5512820512820513
+   ]
+  },
+  {
+   "name": "tiles/tile_08",
+   "ppu": 200,
+   "pivot": [
+    0.45,
+    0.5512820512820513
+   ]
+  },
+  {
+   "name": "tiles/tile_09",
+   "ppu": 200,
+   "pivot": [
+    0.45,
+    0.5512820512820513
+   ]
+  },
+  {
+   "name": "tiles/tile_10",
+   "ppu": 200,
+   "pivot": [
+    0.45,
+    0.5512820512820513
+   ]
+  },
+  {
+   "name": "tiles/tile_11",
+   "ppu": 200,
+   "pivot": [
+    0.45,
+    0.5512820512820513
+   ]
+  },
+  {
+   "name": "tiles/tile_12",
+   "ppu": 200,
+   "pivot": [
+    0.45,
+    0.5512820512820513
+   ]
+  },
+  {
+   "name": "tiles/tile_13",
+   "ppu": 200,
+   "pivot": [
+    0.45,
+    0.5512820512820513
+   ]
+  },
+  {
+   "name": "tiles/tile_14",
+   "ppu": 200,
+   "pivot": [
+    0.45,
+    0.5512820512820513
+   ]
+  },
+  {
+   "name": "tiles/tile_15",
+   "ppu": 200,
+   "pivot": [
+    0.45,
+    0.5512820512820513
+   ]
+  },
+  {
+   "name": "tiles/tile_16",
+   "ppu": 200,
+   "pivot": [
+    0.45,
+    0.5512820512820513
+   ]
+  },
+  {
+   "name": "tiles/tile_17",
+   "ppu": 200,
+   "pivot": [
+    0.45,
+    0.5512820512820513
+   ]
+  },
+  {
+   "name": "tiles/tile_18",
+   "ppu": 200,
+   "pivot": [
+    0.45,
+    0.5512820512820513
+   ]
+  },
+  {
+   "name": "tiles/tile_19",
+   "ppu": 200,
+   "pivot": [
+    0.45,
+    0.5512820512820513
+   ]
+  },
+  {
+   "name": "tiles/tile_20",
+   "ppu": 200,
+   "pivot": [
+    0.45,
+    0.5512820512820513
+   ]
+  },
+  {
+   "name": "tiles/tile_21",
+   "ppu": 200,
+   "pivot": [
+    0.45,
+    0.5512820512820513
+   ]
+  },
+  {
+   "name": "tiles/tile_22",
+   "ppu": 200,
+   "pivot": [
+    0.45,
+    0.5512820512820513
+   ]
+  },
+  {
+   "name": "tiles/tile_23",
+   "ppu": 200,
+   "pivot": [
+    0.45,
+    0.5512820512820513
+   ]
+  },
+  {
+   "name": "tiles/tile_24",
+   "ppu": 200,
+   "pivot": [
+    0.45,
+    0.5512820512820513
+   ]
+  },
+  {
+   "name": "tiles/tile_25",
+   "ppu": 200,
+   "pivot": [
+    0.45,
+    0.5512820512820513
+   ]
+  },
+  {
+   "name": "tiles/tile_26",
+   "ppu": 200,
+   "pivot": [
+    0.45,
+    0.5512820512820513
+   ]
+  },
+  {
+   "name": "tiles/tile_27",
+   "ppu": 200,
+   "pivot": [
+    0.45,
+    0.5512820512820513
+   ]
+  },
+  {
+   "name": "tiles/tile_28",
+   "ppu": 200,
+   "pivot": [
+    0.45,
+    0.5512820512820513
+   ]
+  },
+  {
+   "name": "tiles/tile_29",
+   "ppu": 200,
+   "pivot": [
+    0.45,
+    0.5512820512820513
+   ]
+  },
+  {
+   "name": "tiles/tile_30",
+   "ppu": 200,
+   "pivot": [
+    0.45,
+    0.5512820512820513
+   ]
+  },
+  {
+   "name": "tiles/tile_31",
+   "ppu": 200,
+   "pivot": [
+    0.45,
+    0.5512820512820513
+   ]
+  },
+  {
+   "name": "tiles/tile_32",
+   "ppu": 200,
+   "pivot": [
+    0.45,
+    0.5512820512820513
+   ]
+  },
+  {
+   "name": "tiles/tile_33",
+   "ppu": 200,
+   "pivot": [
+    0.45,
+    0.5512820512820513
+   ]
+  },
+  {
+   "name": "tiles/tile_glow",
+   "ppu": 200,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "tiles/tile_shadow",
+   "ppu": 200,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "tiles/tile_tint",
+   "ppu": 200,
+   "pivot": [
+    0.45,
+    0.5512820512820513
+   ]
+  },
+  {
+   "name": "tiles/badge_bomb",
+   "ppu": 200,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "tiles/badge_seeker",
+   "ppu": 200,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "tiles/badge_wild",
+   "ppu": 200,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "tiles/badge_sweep",
+   "ppu": 200,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "tiles/fx_spark",
+   "ppu": 200,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  }
+ ]
+}

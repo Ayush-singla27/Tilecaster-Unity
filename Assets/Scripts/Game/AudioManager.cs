@@ -31,11 +31,14 @@ namespace Mahjong
 
         public enum Track { Menu, Game }
 
-        AudioSource menuMusic, gameMusic, sfx;
+        // One piece of music in two synced stems: the calm base plays everywhere, and an
+        // intensity layer (drums, bass pulse, fast plucked pattern) fades in during levels.
+        // Both stems have exactly the same length, so they stay in time and the switch is seamless.
+        AudioSource baseMusic, layerMusic, sfx;
         readonly Dictionary<Sfx, AudioClip> clips = new Dictionary<Sfx, AudioClip>();
         float duckUntil;
         Track track = Track.Menu;
-        bool muted;   // e.g. while an ad plays
+        bool muted, started, paused;
 
         public static void Ensure()
         {
@@ -53,13 +56,12 @@ namespace Mahjong
                 var cam = Camera.main;
                 (cam != null ? cam.gameObject : gameObject).AddComponent<AudioListener>();
             }
-            menuMusic = MakeMusic("Audio/music_main");
-            gameMusic = MakeMusic("Audio/music_game");
+            baseMusic = MakeMusic("Audio/music_main");
+            layerMusic = MakeMusic("Audio/music_layer");
             sfx = gameObject.AddComponent<AudioSource>();
             sfx.playOnAwake = false;
             foreach (Sfx s in System.Enum.GetValues(typeof(Sfx)))
                 clips[s] = Resources.Load<AudioClip>("Audio/sfx_" + s.ToString().ToLowerInvariant());
-            ApplySettings();
         }
 
         AudioSource MakeMusic(string path)
@@ -72,7 +74,7 @@ namespace Mahjong
 
         public void ApplySettings() { }
 
-        /// <summary>Crossfade to the menu or the in-game track. Each track resumes where it left off.</summary>
+        /// <summary>Menu = base stem only; Game = base + intensity layer.</summary>
         public static void Music(Track t) { if (Instance != null) Instance.track = t; }
 
         /// <summary>Silence everything (used while an ad is showing).</summary>
@@ -85,18 +87,43 @@ namespace Mahjong
 
         void Update()
         {
+            if (baseMusic.clip == null) return;
             float target = Settings.Music && !muted ? MusicVolume : 0f;
             if (Time.unscaledTime < duckUntil) target *= 0.35f;
-            Fade(menuMusic, track == Track.Menu ? target : 0f, 0.5f);
-            Fade(gameMusic, track == Track.Game ? target * 0.9f : 0f, 0.5f);
-        }
+            float layerTarget = track == Track.Game ? target * 0.85f : 0f;
 
-        static void Fade(AudioSource src, float goal, float speed)
-        {
-            if (src.clip == null) return;
-            if (goal > 0 && !src.isPlaying) { if (src.time > 0) src.UnPause(); else src.Play(); }
-            src.volume = Mathf.MoveTowards(src.volume, goal, Time.unscaledDeltaTime * speed);
-            if (goal == 0 && src.volume == 0 && src.isPlaying) src.Pause();
+            if (target > 0 && !started)
+            {
+                // start both stems on the same audio sample
+                double at = AudioSettings.dspTime + 0.1;
+                baseMusic.PlayScheduled(at);
+                if (layerMusic.clip != null) layerMusic.PlayScheduled(at);
+                started = true; paused = false;
+            }
+            else if (target > 0 && paused)
+            {
+                baseMusic.UnPause(); if (layerMusic.clip != null) layerMusic.UnPause();
+                paused = false;
+            }
+
+            float dt = Time.unscaledDeltaTime;
+            baseMusic.volume = Mathf.MoveTowards(baseMusic.volume, target, dt * 0.6f);
+            if (layerMusic.clip != null)
+            {
+                // fade the layer in a little faster than out, so a level starts with energy
+                float speed = layerTarget > layerMusic.volume ? 0.45f : 0.3f;
+                layerMusic.volume = Mathf.MoveTowards(layerMusic.volume, layerTarget, dt * speed);
+                // keep the stems locked together (streamed clips can drift a few samples)
+                if (started && !paused && baseMusic.isPlaying && layerMusic.isPlaying &&
+                    Mathf.Abs(layerMusic.timeSamples - baseMusic.timeSamples) > 1024 && layerMusic.volume < 0.01f)
+                    layerMusic.timeSamples = baseMusic.timeSamples;
+            }
+
+            if (target == 0 && started && !paused && baseMusic.volume == 0)
+            {
+                baseMusic.Pause(); if (layerMusic.clip != null) layerMusic.Pause();
+                paused = true;
+            }
         }
 
         /// <summary>Lower the music briefly (e.g. under the win jingle).</summary>

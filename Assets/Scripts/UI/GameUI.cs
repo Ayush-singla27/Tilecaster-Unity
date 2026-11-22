@@ -46,10 +46,13 @@ namespace Mahjong
         RectTransform lastCombo;
         Image undoImg, shuffleImg;
 
+        public static GameUI Current { get; private set; }
+
         public static GameUI Create(GameController game)
         {
             var go = new GameObject("UI", typeof(RectTransform));
             var ui = go.AddComponent<GameUI>();
+            Current = ui;
             ui.game = game;
             ui.Build();
             return ui;
@@ -373,7 +376,15 @@ namespace Mahjong
         {
             var r = Rect("Button", card, V(0.5f, 1), V(0.5f, 1), V(0.5f, 0.5f), V(0, y), V(width, 48));
             var img = Img(r, primary ? "btn_gold" : "btn_dark", Color.white, true, true);
+            bool ad = label.StartsWith("@ad ");
+            if (ad) label = label.Substring(4);
             var t = Label(r, label, primary ? TileArt.CinzelBold : TileArt.CinzelSemi, primary ? 16 : 14, primary ? Ink : GoldLight, V(0.5f, 0.5f), V(0, 1), V(width, 48));
+            if (ad)
+            {
+                float tw = t.preferredWidth;
+                t.rectTransform.anchoredPosition = V(14, 1);
+                Img(Rect("AdIcon", r, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), V(14 - tw / 2f - 18, 0), V(22, 22)), primary ? "icon_ad" : "icon_ad_light");
+            }
             if (enabled) Clickable(r, action);
             else { img.color = new Color(1, 1, 1, 0.35f); t.color = new Color(t.color.r, t.color.g, t.color.b, 0.45f); }
         }
@@ -420,6 +431,39 @@ namespace Mahjong
         }
 
         public void HidePanel() => panel.gameObject.SetActive(false);
+
+        // ---------- simulated rewarded ad (editor / until a real ad network is installed) ----------
+        public void ShowSimulatedAd(float seconds, Action<bool> onDone) => StartCoroutine(SimulatedAd(seconds, onDone));
+
+        IEnumerator SimulatedAd(float seconds, Action<bool> onDone)
+        {
+            var root = Stretch("SimAd", transform);
+            root.SetAsLastSibling();
+            var bg = root.gameObject.AddComponent<Image>();
+            bg.color = new Color(0.02f, 0.05f, 0.04f, 0.97f);
+            Label(root, Spaced("TEST AD"), TileArt.CinzelSemi, 13, Gold, V(0.5f, 1), V(0, -70), V(300, 20));
+            var box = Rect("Box", root, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), V(0, 30), V(300, 260));
+            Img(box, "panel_card", Color.white, true, true);
+            Img(Rect("Icon", box, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), V(0, 40), V(84, 84)), "icon_ad_light");
+            var msg = Label(box, "A real video ad plays here on a phone.", TileArt.InterSemi, 14, Ivory, V(0.5f, 0.5f), V(0, -40), V(250, 44));
+            msg.horizontalOverflow = HorizontalWrapMode.Wrap;
+            var count = Label(root, "", TileArt.CinzelBold, 18, GoldLight, V(0.5f, 0), V(0, 150), V(300, 30));
+            for (float t = 0; t < seconds; t += Time.unscaledDeltaTime)
+            {
+                count.text = "Reward in " + Mathf.CeilToInt(seconds - t);
+                yield return null;
+            }
+            count.text = "Reward earned!";
+            bool closed = false;
+            var close = Rect("Close", root, V(0.5f, 0), V(0.5f, 0), V(0.5f, 0.5f), V(0, 96), V(200, 46));
+            Img(close, "btn_gold", Color.white, true, true);
+            Label(close, "Collect", TileArt.CinzelBold, 16, Ink, V(0.5f, 0.5f), V(0, 1), V(200, 46));
+            Clickable(close, () => closed = true);
+            float auto = Time.unscaledTime + 8f;   // automation / unattended runs
+            while (!closed && Time.unscaledTime < auto) yield return null;
+            Destroy(root.gameObject);
+            onDone?.Invoke(true);
+        }
 
         // ---------- settings ----------
         public void ShowSettings(Action onBack)

@@ -9,11 +9,12 @@ namespace Mahjong
     {
         public struct Result { public bool Cleared; public int Moves; public int AbilitiesUsed; }
 
-        public static Result Play(LevelConfig level, int seed, bool useAbilities = true)
+        public static Result Play(LevelConfig level, int seed, bool useAbilities = true, int botSeed = -1, int shuffles = -1)
         {
             var s = new GameState(level, seed) { MoveLimit = 100000 };
+            if (shuffles >= 0) s.Shuffles = shuffles;
             var B = s.Board;
-            var rng = new Random(seed * 31 + 7);
+            var rng = new Random(botSeed >= 0 ? botSeed : seed * 31 + 7);
             int used = 0;
             for (int step = 0; step < 2000; step++)
             {
@@ -135,6 +136,49 @@ namespace Mahjong
             return sb.ToString();
         }
 
-                static int Pct(List<int> v, int p) => v.Count == 0 ? -1 : v[Math.Min(v.Count - 1, v.Count * p / 100)];
+                /// <summary>
+        /// Difficulty of candidate deals: for each level and each candidate seed, how often a random greedy
+        /// player (no abilities, no shuffles) clears it. CSV: n,seed,rate
+        /// </summary>
+        public static string SeedSearch(int from, int to, int candidates, int samples)
+        {
+            var sb = new StringBuilder();
+            for (int n = from; n <= to; n++)
+            {
+                var lv = LevelDatabase.Get(n);
+                for (int j = 0; j < candidates; j++)
+                {
+                    int seed = lv.Seed + j * 7919;
+                    int ok = 0;
+                    for (int k = 0; k < samples; k++) if (Play(lv, seed, false, k * 977 + 13, 0).Cleared) ok++;
+                    sb.Append(n).Append(',').Append(seed).Append(',').Append((ok / (float)samples).ToString("0.00")).Append('\n');
+                }
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>Stats on the level's real deal. CSV: n,pairs,limit,abilityCleared,p25,p50,p75,plainNoShuffle</summary>
+        public static string DealStats(int from, int to, int samples)
+        {
+            var sb = new StringBuilder();
+            for (int n = from; n <= to; n++)
+            {
+                var lv = LevelDatabase.Get(n);
+                var moves = new List<int>();
+                int cleared = 0, plain = 0;
+                var gs = new GameState(lv, lv.Seed);
+                for (int k = 0; k < samples; k++)
+                {
+                    var r = Play(lv, lv.Seed, true, k * 977 + 13);
+                    if (r.Cleared) { cleared++; moves.Add(r.Moves); }
+                    if (Play(lv, lv.Seed, false, k * 977 + 13, 0).Cleared) plain++;
+                }
+                moves.Sort();
+                sb.Append($"{n},{gs.Pairs},{gs.MoveLimit},{cleared},{Pct(moves, 25)},{Pct(moves, 50)},{Pct(moves, 75)},{plain}\n");
+            }
+            return sb.ToString();
+        }
+
+        static int Pct(List<int> v, int p) => v.Count == 0 ? -1 : v[Math.Min(v.Count - 1, v.Count * p / 100)];
     }
 }

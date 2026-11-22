@@ -29,9 +29,13 @@ namespace Mahjong
             { Sfx.Thaw, 0.7f }, { Sfx.Hint, 0.6f },
         };
 
-        AudioSource music, sfx;
+        public enum Track { Menu, Game }
+
+        AudioSource menuMusic, gameMusic, sfx;
         readonly Dictionary<Sfx, AudioClip> clips = new Dictionary<Sfx, AudioClip>();
-        float target, duckUntil;
+        float duckUntil;
+        Track track = Track.Menu;
+        bool muted;   // e.g. while an ad plays
 
         public static void Ensure()
         {
@@ -49,9 +53,8 @@ namespace Mahjong
                 var cam = Camera.main;
                 (cam != null ? cam.gameObject : gameObject).AddComponent<AudioListener>();
             }
-            music = gameObject.AddComponent<AudioSource>();
-            music.loop = true; music.playOnAwake = false; music.volume = 0;
-            music.clip = Resources.Load<AudioClip>("Audio/music_main");
+            menuMusic = MakeMusic("Audio/music_main");
+            gameMusic = MakeMusic("Audio/music_game");
             sfx = gameObject.AddComponent<AudioSource>();
             sfx.playOnAwake = false;
             foreach (Sfx s in System.Enum.GetValues(typeof(Sfx)))
@@ -59,20 +62,41 @@ namespace Mahjong
             ApplySettings();
         }
 
-        public void ApplySettings()
+        AudioSource MakeMusic(string path)
         {
-            target = Settings.Music ? MusicVolume : 0f;
-            if (Settings.Music && music.clip != null && !music.isPlaying)
-            {
-                if (music.time > 0) music.UnPause(); else music.Play();
-            }
+            var src = gameObject.AddComponent<AudioSource>();
+            src.loop = true; src.playOnAwake = false; src.volume = 0;
+            src.clip = Resources.Load<AudioClip>(path);
+            return src;
+        }
+
+        public void ApplySettings() { }
+
+        /// <summary>Crossfade to the menu or the in-game track. Each track resumes where it left off.</summary>
+        public static void Music(Track t) { if (Instance != null) Instance.track = t; }
+
+        /// <summary>Silence everything (used while an ad is showing).</summary>
+        public static void Mute(bool on)
+        {
+            if (Instance == null) return;
+            Instance.muted = on;
+            AudioListener.pause = on;
         }
 
         void Update()
         {
-            float goal = Time.unscaledTime < duckUntil ? target * 0.35f : target;
-            music.volume = Mathf.MoveTowards(music.volume, goal, Time.unscaledDeltaTime * 0.6f);
-            if (goal == 0 && music.volume == 0 && music.isPlaying) music.Pause();
+            float target = Settings.Music && !muted ? MusicVolume : 0f;
+            if (Time.unscaledTime < duckUntil) target *= 0.35f;
+            Fade(menuMusic, track == Track.Menu ? target : 0f, 0.5f);
+            Fade(gameMusic, track == Track.Game ? target * 0.9f : 0f, 0.5f);
+        }
+
+        static void Fade(AudioSource src, float goal, float speed)
+        {
+            if (src.clip == null) return;
+            if (goal > 0 && !src.isPlaying) { if (src.time > 0) src.UnPause(); else src.Play(); }
+            src.volume = Mathf.MoveTowards(src.volume, goal, Time.unscaledDeltaTime * speed);
+            if (goal == 0 && src.volume == 0 && src.isPlaying) src.Pause();
         }
 
         /// <summary>Lower the music briefly (e.g. under the win jingle).</summary>

@@ -167,6 +167,13 @@ add('hud_hint', 46, 46, 3, circ(23, 23, 46, 'display:flex;align-items:center;jus
 add('icon_hint', 24, 24, 4, svg('hint', 24, '#ffffff', 2), folder='ui')
 add('tut_ice', 200, 100, 3, mini(10, 14, 31) + abs_(70, 14, 54, 70, '', abs_(0, 0, 54, 70, TILE_BODY, face(27)) + abs_(0, 0, 54, 70, ICE, crack)) + mini(130, 14, 31) )
 
+# ------------------------------------------------------------------ v7: rewarded-ad icon (video with play triangle)
+AD_SVG = ('<svg width="24" height="24" viewBox="0 0 24 24" style="position:absolute;left:0;top:0">'
+          '<rect x="2" y="5" width="20" height="14" rx="3.5" fill="none" stroke="%s" stroke-width="2"/>'
+          '<path d="M10 9.2v5.6l4.8-2.8z" fill="%s"/></svg>')
+add('icon_ad', 24, 24, 4, AD_SVG % ('#2b1d0c', '#2b1d0c'), folder='ui')
+add('icon_ad_light', 24, 24, 4, AD_SVG % ('#f5d06b', '#f5d06b'), folder='ui')
+
 # ------------------------------------------------------------------ app icon (1024, scale 1)
 big_tile = lambda x, y, k, rot, sc: f'<div style="position:absolute;left:{x}px;top:{y}px;width:54px;height:70px;transform:rotate({rot}deg) scale({sc});transform-origin:center">' + abs_(0, 0, 54, 70, TILE_BODY, face(k)) + '</div>'
 icon_html = abs_(0, 0, 1024, 1024, 'background:radial-gradient(ellipse 80% 80% at 50% 40%,#1a7a5e 0%,#0b3f31 60%,#04190f 100%)')
@@ -182,6 +189,8 @@ html,body{margin:0;background:transparent}
 </style></head><body>%s</body></html>'''
 
 async def main():
+    global assets
+    if os.environ.get('ONLY'): assets = [a for a in assets if a['name'].split('/')[-1] in os.environ['ONLY'].split(',')]
     manifest = {}
     async with async_playwright() as p:
         browser = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--allow-file-access-from-files'])

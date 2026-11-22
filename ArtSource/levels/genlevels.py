@@ -36,7 +36,10 @@ plan = {
     7: ["temple", "gate", "lantern", "pinwheel", "steps", "fortress", "bridge", "fan", "temple", "dragon"],
     8: ["dragon", "steps", "mountain", "lantern", "temple", "fortress", "crown", "pagoda", "waves", "dragon"],
 }
-ICE = {5: (0.07, 0.13), 6: (0.11, 0.15), 7: (0.13, 0.17), 8: (0.15, 0.19)}
+ICE = {5: (0.08, 0.14), 6: (0.13, 0.18), 7: (0.16, 0.21), 8: (0.19, 0.25)}
+# v0.7 difficulty: later chapters get fewer power tiles, fewer helpers and a smaller undo budget
+POWER_DIV = {2: 14, 3: 13, 4: 13, 5: 14, 6: 15, 7: 16, 8: 17}
+HELPERS = {4: (3, 1, 2), 5: (3, 1, 2), 6: (2, 1, 2), 7: (2, 1, 1), 8: (2, 1, 1)}   # slack, shuffles, undos
 intros = {11: "Chapter 2: Bamboo Grove. New shapes to master.",
           21: "Chapter 3: Dragon Gate. Plan your digs for 3 stars.",
           31: "Chapter 4: Imperial Palace. The grandest boards await.",
@@ -49,11 +52,14 @@ intros = {11: "Chapter 2: Bamboo Grove. New shapes to master.",
           80: "The very last board. Show what you've learned!"}
 
 def powers(n_tiles, ch, i):
-    total = max(3, round(n_tiles / (14 if ch in (2, 5) else 13 if ch in (3, 6) else 12)))
+    total = max(3, round(n_tiles / POWER_DIV[ch]))
     order = [0, 1, 3, 2] if i % 2 == 0 else [3, 0, 1, 2]   # Bomb, Seeker, Sweep, Wild / Sweep first
     p = [0, 0, 0, 0]
     for k in range(total): p[order[k % 4]] += 1
     return tuple(p)
+
+import os
+SEEDS = {int(k): v for k, v in json.load(open('seeds.json')).items()} if os.path.exists('seeds.json') else {}
 
 def build(pars=None):
     pars = pars or {}
@@ -69,9 +75,10 @@ def build(pars=None):
             if ch in ICE:
                 lo, hi = ICE[ch]
                 frozen = round(SIZES[lay] * (lo + (hi - lo) * i / 9))
-            hard = ch in (4, 7, 8)
-            levels.append(dict(n=n, layout=lay, seed=1000 * ch + 37 * n, slack=4 if hard else 3, power=powers(SIZES[lay], ch, i), start=start,
-                               shuffles=2 if hard else 1, undos=3 if hard else 2, intro=intros.get(n), ch=ch, frozen=frozen))
+            slack, shuffles, undos = HELPERS.get(ch, (3, 1, 2))
+            seed = SEEDS.get(n, 1000 * ch + 37 * n)
+            levels.append(dict(n=n, layout=lay, seed=seed, slack=slack, power=powers(SIZES[lay], ch, i), start=start,
+                               shuffles=shuffles, undos=undos, intro=intros.get(n), ch=ch, frozen=frozen))
     for lv in levels:
         if lv['n'] in pars: lv['par3'], lv['par2'] = pars[lv['n']]
     return levels

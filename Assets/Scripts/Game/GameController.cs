@@ -30,7 +30,8 @@ namespace Mahjong
         int selected = -1, wildFirst = -1, bombCenter = -1, lastStars;
         HashSet<int> bombPreview;
         Ability? armed;
-        bool finished, dealing;
+        bool finished, dealing, adShuffleUsed;
+        int adContinues;
         int hintA = -1, hintB = -1, combo, slideA = -1, slideB = -1;
         float lastMatchAt = -10f;
 
@@ -52,6 +53,7 @@ namespace Mahjong
             background.sprite = TileArt.UI("bg");
             background.sortingOrder = -32000;
             AudioManager.Ensure();
+            Ads.Init();
             ui = GameUI.Create(this);
             ShowMainMenu();
         }
@@ -59,7 +61,7 @@ namespace Mahjong
         // ---------------- flow ----------------
         void EnterMenus()
         {
-            InLevel = false;
+            InLevel = false; AudioManager.Music(AudioManager.Track.Menu);
             CancelInvoke();
             StopAllCoroutines();
             ui.HidePanel();
@@ -142,12 +144,13 @@ namespace Mahjong
             selected = wildFirst = bombCenter = -1;
             hintA = hintB = slideA = slideB = -1;
             combo = 0; lastMatchAt = -10f;
+            adContinues = 0; adShuffleUsed = false;
             bombPreview = null;
             armed = null;
             finished = false;
             ui.HideBanner();
             BuildViews();
-            InLevel = true;
+            InLevel = true; AudioManager.Music(AudioManager.Track.Game);
             ui.HideMenus();
             ui.HidePanel();
             ui.ShowHud(true);
@@ -388,7 +391,7 @@ namespace Mahjong
         {
             var board = state.Board;
             if (board.Remaining == 0) { Win(); return; }
-            if (state.MovesLeft <= 0) { Lose("Out of moves", "You used all " + state.MoveLimit + " moves."); return; }
+            if (state.MovesLeft <= 0) { OutOfMoves(); return; }
             if (!state.HasFreePair) Stuck();
         }
 
@@ -476,13 +479,74 @@ namespace Mahjong
 
         void Stuck()
         {
-            if (!state.CanRecoverFromStuck) { Lose("No more matches", "No free pairs left and nothing to get you out."); return; }
+            if (!state.CanRecoverFromStuck)
+            {
+                if (adShuffleUsed) { Lose("No more matches", "No free pairs left and nothing to get you out."); return; }
+                finished = true;
+                AudioManager.Duck(3f);
+                AudioManager.Play(Sfx.Lose, 0f);
+                ui.ShowPanel("No more matches", "No free pairs left. Watch a short ad for a free shuffle?", -1,
+                    ("@ad Free shuffle", WatchAdForShuffle, true),
+                    ("Try again", () => StartLevel(level.Number), true),
+                    ("Levels", ShowLevels, true));
+                return;
+            }
             bool hasAbility = state.Charges[(int)Ability.Seeker] > 0 || state.Charges[(int)Ability.Bomb] > 0 || state.Charges[(int)Ability.Wild] > 0;
+            bool adShuffle = state.Shuffles == 0 && !adShuffleUsed;
             ui.ShowPanel("No free pairs", "Use an ability, shuffle or undo.", -1,
                 ("Use an ability", () => ui.HidePanel(), hasAbility),
-                ("Shuffle (" + state.Shuffles + ")", UseShuffle, state.Shuffles > 0),
+                adShuffle ? ("@ad Free shuffle", (System.Action)WatchAdForShuffle, true) : ("Shuffle (" + state.Shuffles + ")", (System.Action)UseShuffle, state.Shuffles > 0),
                 ("Undo (" + state.Undos + ")", UseUndo, state.CanUndo),
                 ("Restart", () => StartLevel(level.Number), true));
+        }
+
+        // ---------------- rewarded ads (always opt-in, only when you're out of moves or stuck) ----------------
+        void OutOfMoves()
+        {
+            if (adContinues >= Ads.MaxContinuesPerLevel)
+            {
+                Lose("Out of moves", "You used all your moves, including the bonus ones.");
+                return;
+            }
+            finished = true;
+            AudioManager.Duck(3f);
+            AudioManager.Play(Sfx.Lose, 0f);
+            int left = state.Board.Remaining;
+            ui.ShowPanel("Out of moves", left + " tiles left. Watch a short ad for +" + Ads.ContinueMoves + " moves?", -1,
+                ("@ad +" + Ads.ContinueMoves + " moves", WatchAdForMoves, true),
+                ("Try again", () => StartLevel(level.Number), true),
+                ("Levels", ShowLevels, true));
+        }
+
+        void WatchAdForMoves()
+        {
+            Ads.ShowRewarded(Ads.PlacementMoves, () =>
+            {
+                adContinues++;
+                state.MoveLimit += Ads.ContinueMoves;
+                Resume("+" + Ads.ContinueMoves + " moves!");
+                AfterAction();
+            }, msg => ui.Toast(msg));
+        }
+
+        void WatchAdForShuffle()
+        {
+            Ads.ShowRewarded(Ads.PlacementShuffle, () =>
+            {
+                adShuffleUsed = true;
+                state.Shuffles++;
+                Resume(null);
+                UseShuffle();
+            }, msg => ui.Toast(msg));
+        }
+
+        void Resume(string toast)
+        {
+            finished = false;
+            ui.HidePanel();
+            AudioManager.Play(Sfx.Earn, 0f);
+            Refresh();
+            if (toast != null) ui.Toast(toast, 1.8f);
         }
 
         // ---------------- visuals ----------------

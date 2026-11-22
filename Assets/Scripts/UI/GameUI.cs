@@ -636,8 +636,13 @@ namespace Mahjong
 
         static void Clickable(RectTransform rt, Action onClick)
         {
+            // A button only receives taps if its own graphic is a raycast target.
+            var graphic = rt.gameObject.GetComponent<Graphic>();
+            if (graphic == null) { var hit = rt.gameObject.AddComponent<Image>(); hit.color = new Color(0, 0, 0, 0); graphic = hit; }
+            graphic.raycastTarget = true;
             var b = rt.gameObject.GetComponent<Button>();
             if (b == null) b = rt.gameObject.AddComponent<Button>();
+            b.targetGraphic = graphic;
             b.transition = Selectable.Transition.ColorTint;
             var colors = b.colors;
             colors.pressedColor = new Color(0.8f, 0.8f, 0.8f);

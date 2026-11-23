@@ -110,6 +110,15 @@ namespace Mahjong
                 ("Settings", () => OpenSettings(), true),
                 ("Levels", ShowLevels, true),
                 ("Main menu", ShowMainMenu, true));
+            ui.AddPanelLink("Report a problem", () => ReportProblem(Pause));
+        }
+
+        /// <summary>Report screen; back returns to wherever the player came from.</summary>
+        public void ReportProblem(System.Action back)
+        {
+            var lv = InLevel ? level : null;
+            var st = InLevel ? state : null;
+            ui.ShowReport(Report.Email, () => Report.OpenEmail(lv, st), back);
         }
 
         public void OpenSettings()
@@ -472,9 +481,15 @@ namespace Mahjong
             finished = true;
             AudioManager.Duck(3f);
             AudioManager.Play(Sfx.Lose, 0f);
-            ui.ShowPanel(title, body, -1,
-                ("Try again", () => StartLevel(level.Number), true),
-                ("Levels", ShowLevels, true));
+            System.Action show = null;
+            show = () =>
+            {
+                ui.ShowPanel(title, body, -1,
+                    ("Try again", () => StartLevel(level.Number), true),
+                    ("Levels", ShowLevels, true));
+                ui.AddPanelLink("Report a problem", () => ReportProblem(show));
+            };
+            show();
         }
 
         void Stuck()
@@ -485,10 +500,16 @@ namespace Mahjong
                 finished = true;
                 AudioManager.Duck(3f);
                 AudioManager.Play(Sfx.Lose, 0f);
-                ui.ShowPanel("No more matches", "No free pairs left. Watch a short ad for a free shuffle?", -1,
-                    ("@ad Free shuffle", WatchAdForShuffle, true),
-                    ("Try again", () => StartLevel(level.Number), true),
-                    ("Levels", ShowLevels, true));
+                System.Action show = null;
+                show = () =>
+                {
+                    ui.ShowPanel("No more matches", "No free pairs left. Watch a short ad for a free shuffle?", -1,
+                        ("@ad Free shuffle", WatchAdForShuffle, true),
+                        ("Try again", () => StartLevel(level.Number), true),
+                        ("Levels", ShowLevels, true));
+                    ui.AddPanelLink("Report a problem", () => ReportProblem(show));
+                };
+                show();
                 return;
             }
             bool hasAbility = state.Charges[(int)Ability.Seeker] > 0 || state.Charges[(int)Ability.Bomb] > 0 || state.Charges[(int)Ability.Wild] > 0;
@@ -512,10 +533,16 @@ namespace Mahjong
             AudioManager.Duck(3f);
             AudioManager.Play(Sfx.Lose, 0f);
             int left = state.Board.Remaining;
-            ui.ShowPanel("Out of moves", left + " tiles left. Watch a short ad for +" + Ads.ContinueMoves + " moves?", -1,
-                ("@ad +" + Ads.ContinueMoves + " moves", WatchAdForMoves, true),
-                ("Try again", () => StartLevel(level.Number), true),
-                ("Levels", ShowLevels, true));
+            System.Action show = null;
+            show = () =>
+            {
+                ui.ShowPanel("Out of moves", left + " tiles left. Watch a short ad for +" + Ads.ContinueMoves + " moves?", -1,
+                    ("@ad +" + Ads.ContinueMoves + " moves", WatchAdForMoves, true),
+                    ("Try again", () => StartLevel(level.Number), true),
+                    ("Levels", ShowLevels, true));
+                ui.AddPanelLink("Report a problem", () => ReportProblem(show));
+            };
+            show();
         }
 
         void WatchAdForMoves()

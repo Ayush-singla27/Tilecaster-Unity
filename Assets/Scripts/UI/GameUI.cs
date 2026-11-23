@@ -351,6 +351,7 @@ namespace Mahjong
             var card = Rect("Card", panel, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), Vector2.zero, V(w, h));
             Img(card, "panel_card", Color.white, true, true);
             StartCoroutine(PopIn(card));
+            lastCard = card;
             return card;
         }
 
@@ -373,7 +374,7 @@ namespace Mahjong
             return y - 28;
         }
 
-        void PanelButton(RectTransform card, string label, bool primary, float y, Action action, bool enabled = true, float width = 240)
+        Text PanelButton(RectTransform card, string label, bool primary, float y, Action action, bool enabled = true, float width = 240)
         {
             var r = Rect("Button", card, V(0.5f, 1), V(0.5f, 1), V(0.5f, 0.5f), V(0, y), V(width, 48));
             var img = Img(r, primary ? "btn_gold" : "btn_dark", Color.white, true, true);
@@ -388,6 +389,7 @@ namespace Mahjong
             }
             if (enabled) Clickable(r, action);
             else { img.color = new Color(1, 1, 1, 0.35f); t.color = new Color(t.color.r, t.color.g, t.color.b, 0.45f); }
+            return t;
         }
 
         public void ShowPanel(string title, string body, int stars, params (string label, Action action, bool enabled)[] buttons)
@@ -433,6 +435,35 @@ namespace Mahjong
 
         public void HidePanel() => panel.gameObject.SetActive(false);
 
+        RectTransform lastCard;
+
+        /// <summary>A small underlined text link at the bottom of the panel that's showing.</summary>
+        public void AddPanelLink(string text, Action onClick)
+        {
+            if (lastCard == null) return;
+            lastCard.sizeDelta += V(0, 34);
+            var link = Rect("Link", lastCard, V(0.5f, 0), V(0.5f, 0), V(0.5f, 0.5f), V(0, 38), V(220, 30));
+            var t = Label(link, "<i>" + text + "</i>", TileArt.InterSemi, 13, new Color(GoldLight.r, GoldLight.g, GoldLight.b, 0.85f), V(0.5f, 0.5f), Vector2.zero, V(220, 30));
+            var line = Rect("Underline", link, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), V(0, -9), V(t.preferredWidth, 1));
+            line.gameObject.AddComponent<Image>().color = new Color(Gold.r, Gold.g, Gold.b, 0.5f);
+            Clickable(link, onClick);
+        }
+
+        public void ShowReport(string email, Action writeEmail, Action back)
+        {
+            var card = OpenCard(320, 490);
+            float y = Title(card, "Report a problem", -44) - 30;
+            var body = Label(card, "Something wrong with a puzzle or the game? Tell us what happened.\n\nYour email app opens with a message to us. It includes the level, board number and phone model so we can recreate your board. Nothing is sent until you tap Send.",
+                TileArt.InterSemi, 13, Muted, V(0.5f, 1), V(0, y - 62), V(270, 130));
+            body.horizontalOverflow = HorizontalWrapMode.Wrap; body.lineSpacing = 1.1f;
+            Label(card, email, TileArt.InterSemi, 13, GoldLight, V(0.5f, 1), V(0, y - 146), V(290, 22));
+            y -= 196;
+            PanelButton(card, "Write email", true, y, () => writeEmail(), true, 250); y -= 58;
+            Text copyLabel = null;
+            copyLabel = PanelButton(card, "Copy address", false, y, () => { GUIUtility.systemCopyBuffer = email; copyLabel.text = "Copied!"; }, true, 250); y -= 58;
+            PanelButton(card, "Back", false, y, back, true, 250);
+        }
+
         // ---------- simulated rewarded ad (editor / until a real ad network is installed) ----------
         public void ShowSimulatedAd(float seconds, Action<bool> onDone) => StartCoroutine(SimulatedAd(seconds, onDone));
 
@@ -469,13 +500,14 @@ namespace Mahjong
         // ---------- settings ----------
         public void ShowSettings(Action onBack)
         {
-            var card = OpenCard(320, 520);
+            var card = OpenCard(320, 576);
             float y = Title(card, "Settings", -44) - 44;
             SettingRow(card, y, "music", "Music", () => Settings.Music, v => Settings.Music = v); y -= 60;
             SettingRow(card, y, "sound", "Sound effects", () => Settings.Sound, v => Settings.Sound = v); y -= 60;
             SettingRow(card, y, "vibrate", "Vibration", () => Settings.Vibration, v => Settings.Vibration = v); y -= 70;
             PanelButton(card, "How to play", false, y, () => ShowHowTo(() => ShowSettings(onBack)), true, 260); y -= 56;
             PanelButton(card, "Credits", false, y, () => ShowCredits(() => ShowSettings(onBack)), true, 260); y -= 56;
+            PanelButton(card, "Report a problem", false, y, () => game.ReportProblem(() => ShowSettings(onBack)), true, 260); y -= 56;
             PanelButton(card, "Reset progress", false, y, () => game.ResetProgress(), true, 260); y -= 56;
             PanelButton(card, "Done", true, y - 6, onBack, true, 260);
         }

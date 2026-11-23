@@ -42,6 +42,45 @@ namespace Mahjong
             Destroy(owner);
         }
 
+        public static string LastLevelCheck = "";
+
+        /// <summary>Loads each level on screen (one per frame pair) and checks every tile sits inside the board area.</summary>
+        public static void CheckLevels(int from, int to)
+        {
+            LastLevelCheck = "running";
+            var go = new GameObject("LevelCheck");
+            go.AddComponent<DevCapture>().StartCoroutine(CheckRoutine(go, from, to));
+        }
+
+        static IEnumerator CheckRoutine(GameObject host, int from, int to)
+        {
+            var gc = Object.FindAnyObjectByType<Mahjong.GameController>();
+            var bf = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            var cam = Camera.main;
+            int ok = 0; float minTile = 999; var sb = new System.Text.StringBuilder();
+            for (int n = from; n <= to; n++)
+            {
+                gc.StartLevel(n);
+                yield return null; yield return null;
+                var pos = (Vector3[])typeof(Mahjong.GameController).GetField("boardPos", bf).GetValue(gc);
+                var root = (Transform)typeof(Mahjong.GameController).GetField("boardRoot", bf).GetValue(gc);
+                float lo = 1, hi = 0, l = 1, r = 0;
+                foreach (var p in pos)
+                {
+                    var v = cam.WorldToViewportPoint(root.TransformPoint(p));
+                    lo = Mathf.Min(lo, v.y); hi = Mathf.Max(hi, v.y); l = Mathf.Min(l, v.x); r = Mathf.Max(r, v.x);
+                }
+                float tileW = 1.08f / (cam.orthographicSize * 2f * cam.aspect) * 390f;
+                minTile = Mathf.Min(minTile, tileW);
+                // tile centres must stay between the top bar (~16% from top) and the tray (~21% from bottom)
+                if (l < 0.04f || r > 0.96f || lo < 0.21f || hi > 0.83f) sb.Append("L").Append(n).Append(string.Format(" x {0:0.00}-{1:0.00} y {2:0.00}-{3:0.00}; ", l, r, lo, hi));
+                else ok++;
+            }
+            LastLevelCheck = "screen " + Screen.width + "x" + Screen.height + " | inside board area " + ok + "/" + (to - from + 1) +
+                             " | smallest tile " + minTile.ToString("0") + " of 390 pt wide | " + sb;
+            Destroy(host);
+        }
+
         public static void Shot(string path, float maxSide = 900f)
         {
             var go = new GameObject("DevCapture");

@@ -71,6 +71,12 @@ namespace Mahjong
 
         public bool CoversSomething(int i) => Present[i] && Any(covered[i], Present);
 
+        /// <summary>Present tiles lying directly on top of this one.</summary>
+        public IEnumerable<int> CoverersOf(int i)
+        {
+            foreach (int j in coverers[i]) if (Present[j]) yield return j;
+        }
+
         /// <summary>True if another tile is lying on top of this one.</summary>
         public bool IsCovered(int i) => Any(coverers[i], Present);
 

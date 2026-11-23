@@ -266,6 +266,14 @@ namespace Mahjong
         {
             var list = new List<int>();
             if (center < 0 || !Board.Present[center]) return list;
+            // Dropped on a buried tile: the bomb lands on the top of that pile.
+            for (int guard = 0; Board.IsCovered(center) && guard < 16; guard++)
+            {
+                int top = -1;
+                foreach (int j in Board.CoverersOf(center)) if (top < 0 || Board.Slots[j].z > Board.Slots[top].z) top = j;
+                if (top < 0) break;
+                center = top;
+            }
             Slot c = Board.Slots[center];
             for (int j = 0; j < Board.Count; j++)
                 if (Board.Present[j] && !Board.IsCovered(j) && InBlast(c, Board.Slots[j])) list.Add(j);
@@ -276,9 +284,25 @@ namespace Mahjong
         public int BlastSize(int center) => BlastArea(center).Count;
 
         /// <summary>Tiles a Bomb at this tile would hit, plus the twins it pulls so every kind stays paired.</summary>
-        public HashSet<int> BombTargets(int center) => BombTargets(center, out _);
+        // The preview and the detonation must hit exactly the same tiles, so the result is cached per board state.
+        int cacheCenter = -1, cacheRemaining = -1, cacheMoves = -1;
+        HashSet<int> cacheTargets; List<(int a, int b)> cacheAfter;
+
+        public HashSet<int> BombTargets(int center) => new HashSet<int>(BombTargets(center, out _));
 
         HashSet<int> BombTargets(int center, out List<(int a, int b)> after)
+        {
+            if (center == cacheCenter && Board.Remaining == cacheRemaining && MovesUsed == cacheMoves && cacheTargets != null)
+            {
+                after = cacheAfter;
+                return cacheTargets;
+            }
+            var t = ComputeBombTargets(center, out after);
+            cacheCenter = center; cacheRemaining = Board.Remaining; cacheMoves = MovesUsed; cacheTargets = t; cacheAfter = after;
+            return t;
+        }
+
+        HashSet<int> ComputeBombTargets(int center, out List<(int a, int b)> after)
         {
             after = null;
             var set = new HashSet<int>();
@@ -444,6 +468,7 @@ namespace Mahjong
             }
             history.Push(snap);
             Shuffles--;
+            cacheTargets = null;
             KnownSolution = new List<(int a, int b)>();
             foreach (var (x, y) in order) KnownSolution.Add((x, y));
             var r = new ActionResult { Ok = true, Message = msg };
@@ -455,7 +480,7 @@ namespace Mahjong
         {
             if (Undos <= 0) return ActionResult.Fail("No undos left.");
             if (history.Count == 0) return ActionResult.Fail("Nothing to undo.");
-            Board.Load(history.Pop()); KnownSolution = null;
+            Board.Load(history.Pop()); KnownSolution = null; cacheTargets = null;
             Undos--;
             var r = new ActionResult { Ok = true, Message = "Undone. Moves and abilities are not refunded." };
             for (int i = 0; i < Board.Count; i++) r.Changed.Add(i);

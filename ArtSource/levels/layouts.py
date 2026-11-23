@@ -23,6 +23,17 @@ L['waves'] = [(0,0,0,"XX..XX..|XXXXXXXX|..XX..XX|XXXXXXXX|XX..XX..|XXXXXXXX"), (
 L['temple'] = [(0,0,0,"XXXXXXXX|XXXXXXXX|XXXXXXXX|XXXXXXXX|XXXXXXXX"), (1,1,1,"XXXXXXX|XXXXXXX|XXXXXXX|XXXXXXX"), (2,2,2,"XXXXXX|XXXXXX|XXXXXX"), (3,3,3,"XXXXX|XXXXX"), (4,6,4,"XX")]
 L['xcross'] = [(0,0,0,"XX....XX|.XX..XX.|..XXXX..|..XXXX..|.XX..XX.|XX....XX"), (1,4,4,"XX|XX"), (1,0,0,"XX....XX"), (1,0,10,"XX....XX"), (2,5,5,"XX")]
 
+# v0.8: deep late-game boards (5-6 layers, up to 130 tiles, still 8 wide for the phone)
+R8 = "XXXXXXXX"
+L['citadel'] = [(0,0,0,"|".join([R8]*7)), (1,2,2,"|".join(["XXXXXX"]*5)), (2,4,4,"XXXX|XXXX|XXXX"), (3,4,4,"XXXX|XXXX|XXXX"), (4,6,6,"XX")]
+L['twinpeaks'] = [(0,0,0,"|".join([R8]*6)), (1,0,2,"XXX..XXX|XXX..XXX|XXX..XXX|XXX..XXX"), (2,0,4,"XX....XX|XX....XX"), (3,1,5,"X.....X")]
+L['ziggurat'] = [(0,0,0,"|".join([R8]*6)), (1,1,1,"|".join(["XXXXXXX"]*5)), (2,2,2,"|".join(["XXXXXX"]*4)), (3,3,3,"|".join(["XXXXX"]*3)), (4,4,4,"XXXX|XXXX")]
+L['wall'] = [(0,0,0,"|".join([R8]*7)), (1,0,0,"XXXXXXXX|........|XXXXXXXX|........|XXXXXXXX|........|XXXXXXXX"), (2,0,0,"XXXXXXXX|........|........|........|........|........|XXXXXXXX")]
+L['cathedral'] = [(0,0,0,"XXXXXXXX|XXXXXXXX|XX.XX.XX|XXXXXXXX|XXXXXXXX|XX.XX.XX|XXXXXXXX"), (1,1,0,"XXXXXXX|.......|XXXXXXX|.......|XXXXXXX|.......|XXXXXXX"), (2,2,0,"XXXXXX|......|XXXXXX|......|XXXXXX|......|XXXXXX"), (3,4,4,"XXXX")]
+L['phoenix'] = [(0,0,0,"X..XX..X|XX.XX.XX|XXXXXXXX|XXXXXXXX|XXXXXXXX|.XXXXXX.|..X..X.."), (1,0,2,"X......X|XX....XX|XXXXXXXX|XXXXXXXX|.XXXXXX."), (2,2,6,"XXXXXX|.XXXX."), (3,4,6,"XXXX|.XX.")]
+L['labyrinth'] = [(0,0,0,"XXXXXXXX|X......X|X.XXXX.X|X.X..X.X|X.XXXX.X|X......X|XXXXXXXX"), (1,0,0,"XXXXXXXX|X......X|X......X|X......X|X......X|X......X|XXXXXXXX"), (1,4,4,"XXXX|X..X|XXXX"), (2,0,0,"XXXXXXXX|........|........|........|........|........|XXXXXXXX"), (3,0,0,"X......X")]
+L['monolith'] = [(0,0,0,"|".join([R8]*6)), (1,0,0,"|".join([R8]*6)), (2,2,2,"|".join(["XXXXXX"]*4)), (3,6,4,"XX|XX")]
+
 def slots(spec):
     out = []
     for z, dx, dy, rows in spec:

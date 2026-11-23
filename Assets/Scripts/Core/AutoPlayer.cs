@@ -142,6 +142,7 @@ namespace Mahjong
         /// </summary>
         public static string SeedSearch(int from, int to, int candidates, int samples)
         {
+            if (System.IO.File.Exists("Temp/stop_seedsearch")) return "stopped";
             var sb = new StringBuilder();
             for (int n = from; n <= to; n++)
             {
@@ -160,6 +161,7 @@ namespace Mahjong
         /// <summary>Stats on the level's real deal. CSV: n,pairs,limit,abilityCleared,p25,p50,p75,plainNoShuffle</summary>
         public static string DealStats(int from, int to, int samples)
         {
+            if (System.IO.File.Exists("Temp/stop_dealstats")) return "stopped";
             var sb = new StringBuilder();
             for (int n = from; n <= to; n++)
             {

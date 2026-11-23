@@ -1,0 +1,2 @@
+abilities/shuffles used 3957, checked from a solvable board 3672, dead ends created 0
+abilities/shuffles used 1080, checked from a solvable board 976, dead ends created 0

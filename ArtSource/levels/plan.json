@@ -1,0 +1,3682 @@
+[
+{
+"n": 1,
+"layout": "starter",
+"seed": 101,
+"slack": 3,
+"power": [
+0,
+1,
+0,
+0
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": "Glowing tiles hold abilities. Clear one to earn it!",
+"frozen": 0,
+"rate": 1.0
+},
+{
+"n": 2,
+"layout": "wide",
+"seed": 8121,
+"slack": 3,
+"power": [
+1,
+1,
+0,
+0
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": "Bomb: clears the top tiles in a + shape, plus their partners.",
+"frozen": 0,
+"rate": 1.0
+},
+{
+"n": 3,
+"layout": "pyramid2",
+"seed": 303,
+"slack": 3,
+"power": [
+1,
+0,
+0,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": "Sweep: clears up to 3 free pairs at once, for 1 move.",
+"frozen": 0,
+"rate": 1.0
+},
+{
+"n": 4,
+"layout": "twins",
+"seed": 8323,
+"slack": 3,
+"power": [
+1,
+1,
+1,
+0
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": "Wild: match any two free tiles, even different ones.",
+"frozen": 0,
+"rate": 1.0
+},
+{
+"n": 5,
+"layout": "diamond",
+"seed": 8424,
+"slack": 3,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 0,
+"rate": 1.0
+},
+{
+"n": 6,
+"layout": "pyramid3",
+"seed": 16444,
+"slack": 3,
+"power": [
+2,
+1,
+0,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 0,
+"rate": 1.0
+},
+{
+"n": 7,
+"layout": "turtle",
+"seed": 127411,
+"slack": 3,
+"power": [
+1,
+2,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 0,
+"rate": 0.98
+},
+{
+"n": 8,
+"layout": "twins",
+"seed": 32484,
+"slack": 3,
+"power": [
+1,
+1,
+0,
+1
+],
+"start": [
+1,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 0,
+"rate": 1.0
+},
+{
+"n": 9,
+"layout": "fortress",
+"seed": 80099,
+"slack": 3,
+"power": [
+2,
+1,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 0,
+"rate": 0.98
+},
+{
+"n": 10,
+"layout": "turtle",
+"seed": 40605,
+"slack": 3,
+"power": [
+2,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 0,
+"rate": 1.0
+},
+{
+"n": 11,
+"layout": "twins",
+"seed": 160861,
+"slack": 3,
+"power": [
+1,
+1,
+0,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 0,
+"rate": 0.98
+},
+{
+"n": 12,
+"layout": "pinwheel",
+"seed": 26201,
+"slack": 3,
+"power": [
+1,
+1,
+0,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 0,
+"rate": 0.9
+},
+{
+"n": 13,
+"layout": "cross",
+"seed": 26423,
+"slack": 3,
+"power": [
+1,
+1,
+0,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 0,
+"rate": 0.9
+},
+{
+"n": 14,
+"layout": "pyramid2",
+"seed": 184544,
+"slack": 3,
+"power": [
+1,
+1,
+0,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 0,
+"rate": 0.88
+},
+{
+"n": 15,
+"layout": "pyramid2",
+"seed": 208523,
+"slack": 3,
+"power": [
+1,
+1,
+0,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 0,
+"rate": 0.88
+},
+{
+"n": 16,
+"layout": "butterfly",
+"seed": 18356,
+"slack": 3,
+"power": [
+1,
+1,
+0,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 0,
+"rate": 0.88
+},
+{
+"n": 17,
+"layout": "arch",
+"seed": 232243,
+"slack": 3,
+"power": [
+1,
+1,
+0,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 0,
+"rate": 0.88
+},
+{
+"n": 18,
+"layout": "twins",
+"seed": 145245,
+"slack": 3,
+"power": [
+1,
+1,
+0,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 0,
+"rate": 0.85
+},
+{
+"n": 19,
+"layout": "xcross",
+"seed": 153016,
+"slack": 3,
+"power": [
+1,
+1,
+0,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 0,
+"rate": 0.85
+},
+{
+"n": 20,
+"layout": "butterfly",
+"seed": 58173,
+"slack": 3,
+"power": [
+1,
+1,
+0,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 0,
+"rate": 0.83
+},
+{
+"n": 21,
+"layout": "lotus",
+"seed": 241421,
+"slack": 3,
+"power": [
+1,
+1,
+0,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 0,
+"rate": 0.88
+},
+{
+"n": 22,
+"layout": "xcross",
+"seed": 51291,
+"slack": 3,
+"power": [
+1,
+1,
+0,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 0,
+"rate": 0.85
+},
+{
+"n": 23,
+"layout": "arch",
+"seed": 225546,
+"slack": 3,
+"power": [
+1,
+1,
+0,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 0,
+"rate": 0.8
+},
+{
+"n": 24,
+"layout": "cross",
+"seed": 83078,
+"slack": 3,
+"power": [
+1,
+1,
+0,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 0,
+"rate": 0.8
+},
+{
+"n": 25,
+"layout": "diamond",
+"seed": 186062,
+"slack": 3,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+1,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 0,
+"rate": 0.8
+},
+{
+"n": 26,
+"layout": "turtle",
+"seed": 27719,
+"slack": 3,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 0,
+"rate": 0.8
+},
+{
+"n": 27,
+"layout": "xcross",
+"seed": 59432,
+"slack": 3,
+"power": [
+1,
+1,
+0,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 0,
+"rate": 0.78
+},
+{
+"n": 28,
+"layout": "lotus",
+"seed": 209967,
+"slack": 3,
+"power": [
+1,
+1,
+0,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 0,
+"rate": 0.78
+},
+{
+"n": 29,
+"layout": "cross",
+"seed": 27867,
+"slack": 3,
+"power": [
+1,
+1,
+0,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 0,
+"rate": 0.78
+},
+{
+"n": 30,
+"layout": "arch",
+"seed": 217849,
+"slack": 3,
+"power": [
+1,
+1,
+0,
+1
+],
+"start": [
+1,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 0,
+"rate": 0.75
+},
+{
+"n": 31,
+"layout": "diamond",
+"seed": 226879,
+"slack": 3,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 0,
+"rate": 0.85
+},
+{
+"n": 32,
+"layout": "diamond",
+"seed": 108316,
+"slack": 3,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 0,
+"rate": 0.83
+},
+{
+"n": 33,
+"layout": "turtle",
+"seed": 68795,
+"slack": 3,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 0,
+"rate": 0.83
+},
+{
+"n": 34,
+"layout": "hourglass",
+"seed": 155941,
+"slack": 3,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 0,
+"rate": 0.8
+},
+{
+"n": 35,
+"layout": "flower",
+"seed": 92293,
+"slack": 3,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+1,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 0,
+"rate": 0.75
+},
+{
+"n": 36,
+"layout": "turtle",
+"seed": 52735,
+"slack": 3,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 0,
+"rate": 0.75
+},
+{
+"n": 37,
+"layout": "fan",
+"seed": 219145,
+"slack": 3,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+1,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 0,
+"rate": 0.75
+},
+{
+"n": 38,
+"layout": "hourglass",
+"seed": 60691,
+"slack": 3,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 0,
+"rate": 0.73
+},
+{
+"n": 39,
+"layout": "flower",
+"seed": 5406,
+"slack": 3,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 0,
+"rate": 0.7
+},
+{
+"n": 40,
+"layout": "lotus",
+"seed": 36971,
+"slack": 3,
+"power": [
+1,
+1,
+0,
+1
+],
+"start": [
+1,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 0,
+"rate": 0.65
+},
+{
+"n": 41,
+"layout": "rings",
+"seed": 22355,
+"slack": 3,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 4,
+"rate": 0.75
+},
+{
+"n": 42,
+"layout": "pyramid3",
+"seed": 181031,
+"slack": 3,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 5,
+"rate": 0.73
+},
+{
+"n": 43,
+"layout": "flower",
+"seed": 172927,
+"slack": 3,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 4,
+"rate": 0.7
+},
+{
+"n": 44,
+"layout": "rings",
+"seed": 149281,
+"slack": 3,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 5,
+"rate": 0.7
+},
+{
+"n": 45,
+"layout": "hourglass",
+"seed": 196758,
+"slack": 3,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+1,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 5,
+"rate": 0.68
+},
+{
+"n": 46,
+"layout": "fan",
+"seed": 22392,
+"slack": 3,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 4,
+"rate": 0.68
+},
+{
+"n": 47,
+"layout": "turtle",
+"seed": 133369,
+"slack": 3,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+1,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 4,
+"rate": 0.65
+},
+{
+"n": 48,
+"layout": "bridge",
+"seed": 117716,
+"slack": 3,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 6,
+"rate": 0.65
+},
+{
+"n": 49,
+"layout": "pyramid3",
+"seed": 164971,
+"slack": 3,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 4,
+"rate": 0.63
+},
+{
+"n": 50,
+"layout": "fan",
+"seed": 133480,
+"slack": 3,
+"power": [
+1,
+1,
+0,
+1
+],
+"start": [
+1,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 4,
+"rate": 0.58
+},
+{
+"n": 51,
+"layout": "bridge",
+"seed": 79343,
+"slack": 3,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 7,
+"rate": 0.68
+},
+{
+"n": 52,
+"layout": "flower",
+"seed": 166267,
+"slack": 3,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 5,
+"rate": 0.65
+},
+{
+"n": 53,
+"layout": "hourglass",
+"seed": 221737,
+"slack": 3,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 6,
+"rate": 0.65
+},
+{
+"n": 54,
+"layout": "fan",
+"seed": 166378,
+"slack": 3,
+"power": [
+1,
+1,
+0,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 5,
+"rate": 0.65
+},
+{
+"n": 55,
+"layout": "rings",
+"seed": 39637,
+"slack": 3,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+1,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 5,
+"rate": 0.65
+},
+{
+"n": 56,
+"layout": "crown",
+"seed": 118901,
+"slack": 3,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 7,
+"rate": 0.65
+},
+{
+"n": 57,
+"layout": "rings",
+"seed": 214077,
+"slack": 3,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+1,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 6,
+"rate": 0.6
+},
+{
+"n": 58,
+"layout": "pyramid3",
+"seed": 142732,
+"slack": 3,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 6,
+"rate": 0.58
+},
+{
+"n": 59,
+"layout": "towers",
+"seed": 16065,
+"slack": 3,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 7,
+"rate": 0.58
+},
+{
+"n": 60,
+"layout": "gate",
+"seed": 127005,
+"slack": 3,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+1,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 2,
+"intro": null,
+"frozen": 8,
+"rate": 0.58
+},
+{
+"n": 61,
+"layout": "pagoda",
+"seed": 72905,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 9,
+"rate": 0.6
+},
+{
+"n": 62,
+"layout": "pyramid3",
+"seed": 9331,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 7,
+"rate": 0.58
+},
+{
+"n": 63,
+"layout": "crown",
+"seed": 143880,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 7,
+"rate": 0.58
+},
+{
+"n": 64,
+"layout": "bridge",
+"seed": 191431,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 8,
+"rate": 0.58
+},
+{
+"n": 65,
+"layout": "towers",
+"seed": 41044,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+1,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 7,
+"rate": 0.58
+},
+{
+"n": 66,
+"layout": "crown",
+"seed": 112426,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 8,
+"rate": 0.55
+},
+{
+"n": 67,
+"layout": "gate",
+"seed": 136146,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+1,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 8,
+"rate": 0.55
+},
+{
+"n": 68,
+"layout": "waves",
+"seed": 120271,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 9,
+"rate": 0.55
+},
+{
+"n": 69,
+"layout": "bridge",
+"seed": 88706,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 8,
+"rate": 0.53
+},
+{
+"n": 70,
+"layout": "towers",
+"seed": 239241,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+1,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 8,
+"rate": 0.53
+},
+{
+"n": 71,
+"layout": "gate",
+"seed": 34421,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 9,
+"rate": 0.55
+},
+{
+"n": 72,
+"layout": "waves",
+"seed": 240278,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 9,
+"rate": 0.55
+},
+{
+"n": 73,
+"layout": "crown",
+"seed": 216595,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 9,
+"rate": 0.53
+},
+{
+"n": 74,
+"layout": "pagoda",
+"seed": 113722,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 10,
+"rate": 0.5
+},
+{
+"n": 75,
+"layout": "lantern",
+"seed": 82009,
+"slack": 2,
+"power": [
+2,
+1,
+1,
+1
+],
+"start": [
+1,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 12,
+"rate": 0.5
+},
+{
+"n": 76,
+"layout": "towers",
+"seed": 50407,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 9,
+"rate": 0.48
+},
+{
+"n": 77,
+"layout": "gate",
+"seed": 121752,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+1,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 10,
+"rate": 0.48
+},
+{
+"n": 78,
+"layout": "waves",
+"seed": 169229,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 10,
+"rate": 0.48
+},
+{
+"n": 79,
+"layout": "lantern",
+"seed": 82231,
+"slack": 2,
+"power": [
+2,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 13,
+"rate": 0.45
+},
+{
+"n": 80,
+"layout": "fortress",
+"seed": 42599,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+2
+],
+"start": [
+1,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 13,
+"rate": 0.43
+},
+{
+"n": 81,
+"layout": "waves",
+"seed": 99180,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 11,
+"rate": 0.53
+},
+{
+"n": 82,
+"layout": "pagoda",
+"seed": 83490,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 12,
+"rate": 0.5
+},
+{
+"n": 83,
+"layout": "fortress",
+"seed": 99254,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 14,
+"rate": 0.5
+},
+{
+"n": 84,
+"layout": "pagoda",
+"seed": 91187,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 11,
+"rate": 0.48
+},
+{
+"n": 85,
+"layout": "lantern",
+"seed": 28020,
+"slack": 2,
+"power": [
+2,
+1,
+1,
+1
+],
+"start": [
+1,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 14,
+"rate": 0.48
+},
+{
+"n": 86,
+"layout": "twinpeaks",
+"seed": 218150,
+"slack": 2,
+"power": [
+2,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 15,
+"rate": 0.48
+},
+{
+"n": 87,
+"layout": "towers",
+"seed": 202090,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+1,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 10,
+"rate": 0.45
+},
+{
+"n": 88,
+"layout": "steps",
+"seed": 249678,
+"slack": 2,
+"power": [
+2,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 14,
+"rate": 0.45
+},
+{
+"n": 89,
+"layout": "steps",
+"seed": 218224,
+"slack": 2,
+"power": [
+2,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 15,
+"rate": 0.45
+},
+{
+"n": 90,
+"layout": "waves",
+"seed": 107321,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+1,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 12,
+"rate": 0.43
+},
+{
+"n": 91,
+"layout": "pagoda",
+"seed": 116425,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 13,
+"rate": 0.45
+},
+{
+"n": 92,
+"layout": "lantern",
+"seed": 195541,
+"slack": 2,
+"power": [
+2,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 15,
+"rate": 0.45
+},
+{
+"n": 93,
+"layout": "fortress",
+"seed": 29427,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 16,
+"rate": 0.43
+},
+{
+"n": 94,
+"layout": "fortress",
+"seed": 258856,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 15,
+"rate": 0.4
+},
+{
+"n": 95,
+"layout": "twinpeaks",
+"seed": 132300,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+2
+],
+"start": [
+1,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 16,
+"rate": 0.4
+},
+{
+"n": 96,
+"layout": "phoenix",
+"seed": 92631,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 16,
+"rate": 0.4
+},
+{
+"n": 97,
+"layout": "phoenix",
+"seed": 243314,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+2
+],
+"start": [
+0,
+1,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 17,
+"rate": 0.4
+},
+{
+"n": 98,
+"layout": "mountain",
+"seed": 37383,
+"slack": 2,
+"power": [
+2,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 18,
+"rate": 0.38
+},
+{
+"n": 99,
+"layout": "labyrinth",
+"seed": 69133,
+"slack": 2,
+"power": [
+2,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 18,
+"rate": 0.38
+},
+{
+"n": 100,
+"layout": "steps",
+"seed": 29390,
+"slack": 2,
+"power": [
+2,
+1,
+1,
+1
+],
+"start": [
+1,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 16,
+"rate": 0.33
+},
+{
+"n": 101,
+"layout": "twinpeaks",
+"seed": 252307,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 17,
+"rate": 0.38
+},
+{
+"n": 102,
+"layout": "steps",
+"seed": 54369,
+"slack": 2,
+"power": [
+2,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 17,
+"rate": 0.38
+},
+{
+"n": 103,
+"layout": "fortress",
+"seed": 86082,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 17,
+"rate": 0.35
+},
+{
+"n": 104,
+"layout": "twinpeaks",
+"seed": 125825,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 18,
+"rate": 0.35
+},
+{
+"n": 105,
+"layout": "mountain",
+"seed": 94038,
+"slack": 2,
+"power": [
+2,
+1,
+1,
+1
+],
+"start": [
+1,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 19,
+"rate": 0.35
+},
+{
+"n": 106,
+"layout": "wall",
+"seed": 133781,
+"slack": 2,
+"power": [
+2,
+2,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 23,
+"rate": 0.35
+},
+{
+"n": 107,
+"layout": "steps",
+"seed": 189251,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 18,
+"rate": 0.33
+},
+{
+"n": 108,
+"layout": "phoenix",
+"seed": 252455,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 18,
+"rate": 0.33
+},
+{
+"n": 109,
+"layout": "mountain",
+"seed": 149693,
+"slack": 2,
+"power": [
+2,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 20,
+"rate": 0.33
+},
+{
+"n": 110,
+"layout": "labyrinth",
+"seed": 220816,
+"slack": 2,
+"power": [
+2,
+1,
+1,
+1
+],
+"start": [
+1,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 19,
+"rate": 0.33
+},
+{
+"n": 111,
+"layout": "phoenix",
+"seed": 47783,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 19,
+"rate": 0.33
+},
+{
+"n": 112,
+"layout": "labyrinth",
+"seed": 158723,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 21,
+"rate": 0.33
+},
+{
+"n": 113,
+"layout": "dragon",
+"seed": 237876,
+"slack": 2,
+"power": [
+2,
+2,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 23,
+"rate": 0.33
+},
+{
+"n": 114,
+"layout": "phoenix",
+"seed": 71762,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 20,
+"rate": 0.3
+},
+{
+"n": 115,
+"layout": "mountain",
+"seed": 71725,
+"slack": 2,
+"power": [
+2,
+1,
+1,
+1
+],
+"start": [
+1,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 21,
+"rate": 0.3
+},
+{
+"n": 116,
+"layout": "labyrinth",
+"seed": 190621,
+"slack": 2,
+"power": [
+1,
+1,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 22,
+"rate": 0.3
+},
+{
+"n": 117,
+"layout": "wall",
+"seed": 182517,
+"slack": 2,
+"power": [
+2,
+2,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 24,
+"rate": 0.3
+},
+{
+"n": 118,
+"layout": "dragon",
+"seed": 166827,
+"slack": 2,
+"power": [
+2,
+2,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 24,
+"rate": 0.3
+},
+{
+"n": 119,
+"layout": "wall",
+"seed": 24359,
+"slack": 2,
+"power": [
+2,
+2,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 25,
+"rate": 0.28
+},
+{
+"n": 120,
+"layout": "temple",
+"seed": 63769,
+"slack": 2,
+"power": [
+2,
+1,
+1,
+2
+],
+"start": [
+1,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 23,
+"rate": 0.28
+},
+{
+"n": 121,
+"layout": "dragon",
+"seed": 49264,
+"slack": 1,
+"power": [
+2,
+2,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 25,
+"rate": 0.28
+},
+{
+"n": 122,
+"layout": "dragon",
+"seed": 239542,
+"slack": 1,
+"power": [
+2,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 26,
+"rate": 0.28
+},
+{
+"n": 123,
+"layout": "cathedral",
+"seed": 144255,
+"slack": 1,
+"power": [
+2,
+1,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 27,
+"rate": 0.28
+},
+{
+"n": 124,
+"layout": "cathedral",
+"seed": 263262,
+"slack": 1,
+"power": [
+2,
+1,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 28,
+"rate": 0.28
+},
+{
+"n": 125,
+"layout": "labyrinth",
+"seed": 104734,
+"slack": 1,
+"power": [
+1,
+1,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 23,
+"rate": 0.25
+},
+{
+"n": 126,
+"layout": "wall",
+"seed": 160204,
+"slack": 1,
+"power": [
+2,
+2,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 26,
+"rate": 0.25
+},
+{
+"n": 127,
+"layout": "temple",
+"seed": 88748,
+"slack": 1,
+"power": [
+1,
+1,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 24,
+"rate": 0.25
+},
+{
+"n": 128,
+"layout": "temple",
+"seed": 144403,
+"slack": 1,
+"power": [
+1,
+1,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 25,
+"rate": 0.25
+},
+{
+"n": 129,
+"layout": "mountain",
+"seed": 207570,
+"slack": 1,
+"power": [
+2,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 22,
+"rate": 0.23
+},
+{
+"n": 130,
+"layout": "citadel",
+"seed": 144440,
+"slack": 1,
+"power": [
+2,
+2,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 29,
+"rate": 0.23
+},
+{
+"n": 131,
+"layout": "wall",
+"seed": 105993,
+"slack": 1,
+"power": [
+2,
+2,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 28,
+"rate": 0.23
+},
+{
+"n": 132,
+"layout": "dragon",
+"seed": 209088,
+"slack": 1,
+"power": [
+2,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 27,
+"rate": 0.23
+},
+{
+"n": 133,
+"layout": "monolith",
+"seed": 256417,
+"slack": 1,
+"power": [
+2,
+2,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 33,
+"rate": 0.23
+},
+{
+"n": 134,
+"layout": "temple",
+"seed": 185220,
+"slack": 1,
+"power": [
+1,
+1,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 26,
+"rate": 0.2
+},
+{
+"n": 135,
+"layout": "citadel",
+"seed": 129824,
+"slack": 1,
+"power": [
+2,
+2,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 30,
+"rate": 0.2
+},
+{
+"n": 136,
+"layout": "monolith",
+"seed": 240801,
+"slack": 1,
+"power": [
+2,
+2,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 34,
+"rate": 0.2
+},
+{
+"n": 137,
+"layout": "temple",
+"seed": 137928,
+"slack": 1,
+"power": [
+1,
+1,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 27,
+"rate": 0.18
+},
+{
+"n": 138,
+"layout": "cathedral",
+"seed": 58590,
+"slack": 1,
+"power": [
+2,
+1,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 29,
+"rate": 0.18
+},
+{
+"n": 139,
+"layout": "citadel",
+"seed": 42937,
+"slack": 1,
+"power": [
+2,
+2,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 32,
+"rate": 0.18
+},
+{
+"n": 140,
+"layout": "ziggurat",
+"seed": 225000,
+"slack": 1,
+"power": [
+2,
+2,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 36,
+"rate": 0.18
+},
+{
+"n": 141,
+"layout": "cathedral",
+"seed": 43974,
+"slack": 1,
+"power": [
+2,
+1,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 31,
+"rate": 0.2
+},
+{
+"n": 142,
+"layout": "dragon",
+"seed": 234067,
+"slack": 1,
+"power": [
+2,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 29,
+"rate": 0.18
+},
+{
+"n": 143,
+"layout": "temple",
+"seed": 107474,
+"slack": 1,
+"power": [
+1,
+1,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 29,
+"rate": 0.15
+},
+{
+"n": 144,
+"layout": "citadel",
+"seed": 131268,
+"slack": 1,
+"power": [
+2,
+2,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 33,
+"rate": 0.15
+},
+{
+"n": 145,
+"layout": "monolith",
+"seed": 83643,
+"slack": 1,
+"power": [
+2,
+1,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 36,
+"rate": 0.15
+},
+{
+"n": 146,
+"layout": "ziggurat",
+"seed": 226222,
+"slack": 1,
+"power": [
+2,
+2,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 38,
+"rate": 0.15
+},
+{
+"n": 147,
+"layout": "wall",
+"seed": 75909,
+"slack": 1,
+"power": [
+2,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 31,
+"rate": 0.13
+},
+{
+"n": 148,
+"layout": "cathedral",
+"seed": 242171,
+"slack": 1,
+"power": [
+2,
+1,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 32,
+"rate": 0.13
+},
+{
+"n": 149,
+"layout": "monolith",
+"seed": 123460,
+"slack": 1,
+"power": [
+2,
+1,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 37,
+"rate": 0.13
+},
+{
+"n": 150,
+"layout": "ziggurat",
+"seed": 36388,
+"slack": 1,
+"power": [
+2,
+2,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 39,
+"rate": 0.13
+},
+{
+"n": 151,
+"layout": "citadel",
+"seed": 45381,
+"slack": 1,
+"power": [
+2,
+2,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 34,
+"rate": 0.15
+},
+{
+"n": 152,
+"layout": "temple",
+"seed": 140372,
+"slack": 1,
+"power": [
+1,
+1,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 30,
+"rate": 0.13
+},
+{
+"n": 153,
+"layout": "dragon",
+"seed": 124645,
+"slack": 1,
+"power": [
+2,
+1,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 31,
+"rate": 0.1
+},
+{
+"n": 154,
+"layout": "temple",
+"seed": 124756,
+"slack": 1,
+"power": [
+1,
+1,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 31,
+"rate": 0.1
+},
+{
+"n": 155,
+"layout": "cathedral",
+"seed": 37499,
+"slack": 1,
+"power": [
+2,
+1,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 33,
+"rate": 0.1
+},
+{
+"n": 156,
+"layout": "monolith",
+"seed": 45492,
+"slack": 1,
+"power": [
+2,
+1,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 39,
+"rate": 0.1
+},
+{
+"n": 157,
+"layout": "ziggurat",
+"seed": 45529,
+"slack": 1,
+"power": [
+2,
+2,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 41,
+"rate": 0.1
+},
+{
+"n": 158,
+"layout": "cathedral",
+"seed": 61478,
+"slack": 1,
+"power": [
+1,
+1,
+1,
+2
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 34,
+"rate": 0.08
+},
+{
+"n": 159,
+"layout": "ziggurat",
+"seed": 37758,
+"slack": 1,
+"power": [
+2,
+2,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 42,
+"rate": 0.08
+},
+{
+"n": 160,
+"layout": "citadel",
+"seed": 21846,
+"slack": 1,
+"power": [
+2,
+2,
+1,
+1
+],
+"start": [
+0,
+0,
+0,
+0
+],
+"shuffles": 1,
+"undos": 1,
+"intro": null,
+"frozen": 35,
+"rate": 0.05
+}
+]

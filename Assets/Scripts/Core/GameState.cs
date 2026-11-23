@@ -38,6 +38,8 @@ namespace Mahjong
 
         /// <summary>The order the deal was built in: a guaranteed way to clear the board with plain matches.</summary>
         public readonly List<(int a, int b)> Solution = new List<(int a, int b)>();
+        /// <summary>A solution already proven valid for the current board (kept up to date when possible).</summary>
+        public List<(int a, int b)> KnownSolution;
 
         readonly Stack<Board.Snapshot> history = new Stack<Board.Snapshot>();
         readonly Random rng;
@@ -69,6 +71,7 @@ namespace Mahjong
             PlacePowers(solution);
             PlaceIce(solution);
             Solution.AddRange(solution);
+            KnownSolution = new List<(int a, int b)>(solution);
         }
 
         /// <summary>Power tiles go on tiles that come off late in the known solution, i.e. deeper in the layout.</summary>
@@ -155,43 +158,49 @@ namespace Mahjong
         }
 
         /// <summary>
-        /// Quick check that the board can still be cleared with plain matches (randomised greedy, several tries).
-        /// Abilities use it so they never leave the player in a dead end.
+        /// A checked way to clear the board after removing these tiles (and optionally re-labelling one),
+        /// respecting ice. Null if none was found. Abilities use it so they never leave the player in a dead end.
         /// </summary>
-        public bool IsSolvableAfter(ICollection<int> removed, int relabelTile = -1, int relabelKind = -1, int tries = 24)
+        public List<(int a, int b)> SolveAfter(ICollection<int> removed, int relabelTile = -1, int relabelKind = -1, int tries = 40, int maxMs = -1)
         {
             int n = Board.Count;
             var kinds = (int[])Board.Kinds.Clone();
             if (relabelTile >= 0) kinds[relabelTile] = relabelKind;
-            var temp = new bool[n];
-            var free = new List<int>();
-            var byKind = new Dictionary<int, List<int>>();
-            var probe = new Random(n * 7919 + Board.Remaining);
-            for (int attempt = 0; attempt < tries; attempt++)
-            {
-                int left = 0;
-                for (int i = 0; i < n; i++) { temp[i] = Board.Present[i] && (removed == null || !removed.Contains(i)); if (temp[i]) left++; }
-                while (left > 0)
+            var present = (bool[])Board.Present.Clone();
+            var frozen = (bool[])Board.Frozen.Clone();
+            if (removed != null)
+                foreach (int t in removed)
                 {
-                    byKind.Clear();
-                    for (int i = 0; i < n; i++)
-                    {
-                        if (!temp[i] || !Board.IsFree(i, temp)) continue;
-                        if (!byKind.TryGetValue(kinds[i], out var l)) byKind[kinds[i]] = l = new List<int>();
-                        l.Add(i);
-                    }
-                    free.Clear();
-                    foreach (var kv in byKind) if (kv.Value.Count >= 2) free.Add(kv.Key);
-                    if (free.Count == 0) break;
-                    var group = byKind[free[probe.Next(free.Count)]];
-                    int a = probe.Next(group.Count), b;
-                    do b = probe.Next(group.Count); while (b == a);
-                    temp[group[a]] = false; temp[group[b]] = false;
-                    left -= 2;
+                    if (!present[t]) continue;
+                    present[t] = false; frozen[t] = false;
+                    foreach (int j in Board.Touching(t)) frozen[j] = false;
                 }
-                if (left == 0) return true;
-            }
-            return false;
+            return Solver.Solve(Board, present, frozen, kinds, tries, n * 7919 + Board.Remaining * 31 + MovesUsed, maxMs);
+        }
+
+        public bool IsSolvableAfter(ICollection<int> removed, int relabelTile = -1, int relabelKind = -1, int tries = 40) =>
+            SolveAfter(removed, relabelTile, relabelKind, tries) != null;
+
+        /// <summary>A checked solution for the board as it is now (null = probably a dead end already).</summary>
+        public List<(int a, int b)> SolveNow(int tries = 400)
+        {
+            if (KnownSolution != null && Solver.Verify(Board, Board.Present, Board.Frozen, Board.Kinds, KnownSolution)) return KnownSolution;
+            KnownSolution = SolveAfter(null, -1, -1, tries);
+            return KnownSolution;
+        }
+
+        /// <summary>A solution with some of its own pairs taken out; still valid (removing tiles early never blocks anything).</summary>
+        static List<(int a, int b)> Without(List<(int a, int b)> seq, ICollection<int> removed)
+        {
+            var list = new List<(int a, int b)>();
+            foreach (var p in seq) if (!removed.Contains(p.a) && !removed.Contains(p.b)) list.Add(p);
+            return list;
+        }
+
+        static int PartnerIn(List<(int a, int b)> seq, int t)
+        {
+            foreach (var (a, b) in seq) { if (a == t) return b; if (b == t) return a; }
+            return -1;
         }
 
         // ---------------- actions ----------------
@@ -204,6 +213,12 @@ namespace Mahjong
             var r = new ActionResult { Ok = true };
             Remove(a, r); Remove(b, r);
             MovesUsed++;
+            if (KnownSolution != null)
+            {
+                bool inSol = false;
+                foreach (var p in KnownSolution) if ((p.a == a && p.b == b) || (p.a == b && p.b == a)) { inSol = true; break; }
+                KnownSolution = inSol ? Without(KnownSolution, new HashSet<int> { a, b }) : null;
+            }
             return r;
         }
 
@@ -214,14 +229,28 @@ namespace Mahjong
             if (!Board.Present[t]) return ActionResult.Fail("Tap a tile.");
             var candidates = TwinCandidates(t, null);
             if (candidates.Count == 0) return ActionResult.Fail("No twin found.");
-            int twin = candidates[0];
+            int twin = -1;
+            List<(int a, int b)> after = null;
             foreach (int c in candidates)
-                if (IsSolvableAfter(new HashSet<int> { t, c })) { twin = c; break; }
+            {
+                after = SolveAfter(new HashSet<int> { t, c }, -1, -1, 40, 40);
+                if (after != null) { twin = c; break; }
+            }
+            if (twin < 0)
+            {
+                // No verified deep twin: take the twin it pairs with in a known solution. Removing a pair from a
+                // valid solution early never breaks the rest of it, so the board stays solvable.
+                var sol = SolveNow();
+                int p = sol != null ? PartnerIn(sol, t) : -1;
+                twin = p >= 0 ? p : candidates[0];
+                after = p >= 0 ? Without(sol, new HashSet<int> { t, p }) : null;
+            }
             Push();
             Charges[(int)Ability.Seeker]--;
             var r = new ActionResult { Ok = true };
             Remove(t, r); Remove(twin, r);
             MovesUsed++;
+            KnownSolution = after;
             return r;
         }
 
@@ -247,8 +276,11 @@ namespace Mahjong
         public int BlastSize(int center) => BlastArea(center).Count;
 
         /// <summary>Tiles a Bomb at this tile would hit, plus the twins it pulls so every kind stays paired.</summary>
-        public HashSet<int> BombTargets(int center)
+        public HashSet<int> BombTargets(int center) => BombTargets(center, out _);
+
+        HashSet<int> BombTargets(int center, out List<(int a, int b)> after)
         {
+            after = null;
             var set = new HashSet<int>();
             var counts = new Dictionary<int, int>();
             var firstOfKind = new Dictionary<int, int>();
@@ -265,7 +297,8 @@ namespace Mahjong
                 if (kv.Value % 2 != 0) odd.Add(TwinCandidates(firstOfKind[kv.Key], set, deepestFirst: false));
             // First choice: the most exposed twin for every kind. If that leaves a dead end, try other combinations.
             var probe = new Random(center * 131 + Board.Remaining);
-            for (int attempt = 0; attempt < 12; attempt++)
+            HashSet<int> firstTrial = null;
+            for (int attempt = 0; attempt < 8; attempt++)
             {
                 var trial = new HashSet<int>(set);
                 foreach (var cands in odd)
@@ -274,21 +307,30 @@ namespace Mahjong
                     int pick = attempt == 0 ? 0 : probe.Next(cands.Count);
                     trial.Add(cands[pick]);
                 }
-                if (odd.Count == 0 || attempt == 11 || IsSolvableAfter(trial)) return trial;
+                if (firstTrial == null) firstTrial = trial;
+                after = SolveAfter(trial, -1, -1, attempt == 0 ? 40 : 16, attempt == 0 ? 50 : 15);
+                if (after != null) return trial;
             }
-            return set;
+            // Fallback: pull each hit tile's partner from a known solution, which is always safe.
+            var sol = SolveNow();
+            if (sol == null) return firstTrial ?? set;
+            var safe = new HashSet<int>(set);
+            foreach (int j in set) { int p = PartnerIn(sol, j); if (p >= 0) safe.Add(p); }
+            after = Without(sol, safe);
+            return safe;
         }
 
         public ActionResult Bomb(int center)
         {
             if (Charges[(int)Ability.Bomb] <= 0) return ActionResult.Fail("No Bomb charges.");
-            var targets = BombTargets(center);
+            var targets = BombTargets(center, out var after);
             if (targets.Count == 0) return ActionResult.Fail("Tap a tile to drop the Bomb on.");
             Push();
             Charges[(int)Ability.Bomb]--;
             var r = new ActionResult { Ok = true };
             foreach (int t in targets) Remove(t, r);
             MovesUsed++;
+            KnownSolution = Board.Remaining == 0 ? new List<(int a, int b)>() : after;
             return r;
         }
 
@@ -298,22 +340,30 @@ namespace Mahjong
             if (a == b || !Board.IsPickable(a) || !Board.IsPickable(b)) return ActionResult.Fail("Pick two free tiles that aren't frozen.");
             if (Board.Kinds[a] == Board.Kinds[b]) return Match(a, b);
             if (Charges[(int)Ability.Wild] <= 0) return ActionResult.Fail("No Wild charges.");
+            int ka = Board.Kinds[a], kb = Board.Kinds[b];
+            var leftovers = new List<int>();
+            for (int j = 0; j < Board.Count; j++) if (j != a && j != b && Board.Present[j] && Board.Kinds[j] == kb) leftovers.Add(j);
+            DealGenerator.Shuffle(leftovers, rng);
+            int c = -1;
+            var gone = new HashSet<int> { a, b };
+            List<(int a, int b)> after = null;
+            foreach (int cand in leftovers)
+            {
+                after = SolveAfter(gone, cand, ka, 40, 40);
+                if (after != null) { c = cand; break; }
+            }
+            if (c < 0 && leftovers.Count > 0)
+            {
+                // Only refuse if the board can be cleared now: never let Wild turn a good board into a dead end.
+                if (SolveNow() != null) return ActionResult.Fail("Wild can't pair those two without blocking the board. Try two other tiles.");
+                c = leftovers[0];
+            }
             Push();
             Charges[(int)Ability.Wild]--;
-            int ka = Board.Kinds[a], kb = Board.Kinds[b];
             var r = new ActionResult { Ok = true };
             Remove(a, r); Remove(b, r);
-            var leftovers = new List<int>();
-            for (int j = 0; j < Board.Count; j++) if (Board.Present[j] && Board.Kinds[j] == kb) leftovers.Add(j);
-            if (leftovers.Count > 0)
-            {
-                DealGenerator.Shuffle(leftovers, rng);
-                int c = leftovers[0];
-                foreach (int cand in leftovers)
-                    if (IsSolvableAfter(null, cand, ka)) { c = cand; break; }
-                Board.Kinds[c] = ka;
-                r.Changed.Add(c);
-            }
+            if (c >= 0) { Board.Kinds[c] = ka; r.Changed.Add(c); }
+            KnownSolution = after;
             MovesUsed++;
             return r;
         }
@@ -325,12 +375,37 @@ namespace Mahjong
             var pairs = Board.FreePairs();
             if (pairs.Count == 0) return ActionResult.Fail("No free pairs to sweep right now.");
             pairs.Sort((p, q) => (Board.Slots[q.a].z + Board.Slots[q.b].z).CompareTo(Board.Slots[p.a].z + Board.Slots[p.b].z));
-            if (pairs.Count > SweepPairs) pairs.RemoveRange(SweepPairs, pairs.Count - SweepPairs);
+            // keep only pairs that leave the board solvable
+            var chosen = new List<(int a, int b)>();
+            var gone = new HashSet<int>();
+            List<(int a, int b)> after = null;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            foreach (var p in pairs)
+            {
+                if (chosen.Count == SweepPairs || clock.ElapsedMilliseconds > 90) break;
+                var trial = new HashSet<int>(gone) { p.a, p.b };
+                var s2 = SolveAfter(trial, -1, -1, 24, 25);
+                if (s2 != null) { chosen.Add(p); gone = trial; after = s2; }
+            }
+            if (chosen.Count == 0)
+            {
+                var sol = SolveNow();
+                if (sol != null)
+                {
+                    // pairs from a known solution that are free right now are always safe to clear together
+                    foreach (var p in sol)
+                        if (chosen.Count < SweepPairs && Board.IsPickable(p.a) && Board.IsPickable(p.b)) { chosen.Add(p); gone.Add(p.a); gone.Add(p.b); }
+                    after = Without(sol, gone);
+                }
+                else chosen.AddRange(pairs.GetRange(0, Math.Min(SweepPairs, pairs.Count)));
+            }
+            pairs = chosen;
             Push();
             Charges[(int)Ability.Sweep]--;
             var r = new ActionResult { Ok = true };
             foreach (var (a, b) in pairs) { Remove(a, r); Remove(b, r); }
             MovesUsed++;
+            KnownSolution = Board.Remaining == 0 ? new List<(int a, int b)>() : after;
             return r;
         }
 
@@ -353,14 +428,25 @@ namespace Mahjong
                 for (int p = 0; p < kv.Value / 2; p++) kindPairs.Add(kv.Key);
             }
             var snap = Board.Save();
-            if (!DealGenerator.Deal(Board, indices, kindPairs, new Random(rng.Next())))
+            string msg = "Shuffled. A solution is guaranteed.";
+            var order = new List<(int, int)>();
+            if (!DealGenerator.Deal(Board, indices, kindPairs, new Random(rng.Next()), order, Board.Frozen))
             {
-                Board.Load(snap);
-                return ActionResult.Fail("Can't shuffle these tiles.");
+                // the ice leaves no possible order: the shuffle cracks it
+                for (int i = 0; i < Board.Count; i++) Board.Frozen[i] = false;
+                msg = "Shuffled, and the ice cracked. A solution is guaranteed.";
+                order.Clear();
+                if (!DealGenerator.Deal(Board, indices, kindPairs, new Random(rng.Next()), order))
+                {
+                    Board.Load(snap);
+                    return ActionResult.Fail("Can't shuffle these tiles.");
+                }
             }
             history.Push(snap);
             Shuffles--;
-            var r = new ActionResult { Ok = true, Message = "Shuffled. A solution is guaranteed." };
+            KnownSolution = new List<(int a, int b)>();
+            foreach (var (x, y) in order) KnownSolution.Add((x, y));
+            var r = new ActionResult { Ok = true, Message = msg };
             r.Changed.AddRange(indices);
             return r;
         }
@@ -369,7 +455,7 @@ namespace Mahjong
         {
             if (Undos <= 0) return ActionResult.Fail("No undos left.");
             if (history.Count == 0) return ActionResult.Fail("Nothing to undo.");
-            Board.Load(history.Pop());
+            Board.Load(history.Pop()); KnownSolution = null;
             Undos--;
             var r = new ActionResult { Ok = true, Message = "Undone. Moves and abilities are not refunded." };
             for (int i = 0; i < Board.Count; i++) r.Changed.Add(i);
@@ -383,9 +469,8 @@ namespace Mahjong
             if (Hints <= 0) return false;
             var pairs = Board.FreePairs();
             if (pairs.Count == 0) return false;
-            (a, b) = pairs[0];
-            foreach (var p in pairs)
-                if (IsSolvableAfter(new HashSet<int> { p.a, p.b })) { (a, b) = p; break; }
+            var sol = SolveNow();
+            (a, b) = sol != null ? sol[0] : pairs[0];
             Hints--;
             return true;
         }

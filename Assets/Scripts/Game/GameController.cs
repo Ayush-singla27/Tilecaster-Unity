@@ -452,7 +452,7 @@ namespace Mahjong
             bool hasNext = n < LevelDatabase.Count;
             var ch = LevelDatabase.Chapters[level.Chapter];
             string title = !hasNext ? "All levels cleared!" : n == ch.Last ? "Chapter complete!" : "Level cleared!";
-            string body = !hasNext ? "You conquered the Celestial Court. Every board, cleared!" :
+            string body = !hasNext ? "You conquered the " + LevelDatabase.Chapters[LevelDatabase.Chapters.Length - 1].Name + ". Every board, cleared!" :
                 n == ch.Last ? "Next: " + LevelDatabase.Chapters[level.Chapter + 1].Name :
                 "Finished in " + state.MovesUsed + " moves." + (lastStars < 3 ? " 3 stars: " + Par3 + " or fewer." : " Perfect!");
             if (hasNext)

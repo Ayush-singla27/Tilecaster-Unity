@@ -147,10 +147,13 @@ namespace Mahjong
             return list;
         }
 
-        public static bool Deal(Board board, List<int> indices, List<int> kindPairs, Random rng, List<(int, int)> solution = null)
+        /// <param name="frozen">Optional ice: the deal is built in forward play order, so frozen tiles are only
+        /// picked after a touching tile is cleared and the result is solvable with the ice in place.</param>
+        public static bool Deal(Board board, List<int> indices, List<int> kindPairs, Random rng, List<(int, int)> solution = null, bool[] frozen = null)
         {
             if (indices.Count != kindPairs.Count * 2) return false;
             var temp = new bool[board.Count];
+            var fz = new bool[board.Count];
             var free = new List<int>();
             var assign = new Dictionary<int, int>();
             var order = new List<(int, int)>();
@@ -158,6 +161,7 @@ namespace Mahjong
             {
                 Array.Clear(temp, 0, temp.Length);
                 foreach (int i in indices) temp[i] = true;
+                for (int i = 0; i < fz.Length; i++) fz[i] = frozen != null && frozen[i];
                 var pairs = new List<int>(kindPairs);
                 Shuffle(pairs, rng);
                 assign.Clear(); order.Clear();
@@ -165,13 +169,15 @@ namespace Mahjong
                 foreach (int kind in pairs)
                 {
                     free.Clear();
-                    foreach (int i in indices) if (temp[i] && board.IsFree(i, temp)) free.Add(i);
+                    foreach (int i in indices) if (temp[i] && !fz[i] && board.IsFree(i, temp)) free.Add(i);
                     if (free.Count < 2) { ok = false; break; }
                     int a = free[rng.Next(free.Count)];
                     int b;
                     do b = free[rng.Next(free.Count)]; while (b == a);
                     assign[a] = kind; assign[b] = kind;
                     temp[a] = false; temp[b] = false;
+                    foreach (int j in board.Touching(a)) fz[j] = false;
+                    foreach (int j in board.Touching(b)) fz[j] = false;
                     order.Add((a, b));
                 }
                 if (!ok) continue;

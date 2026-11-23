@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -567,7 +568,7 @@ namespace Mahjong
             var card = OpenCard(320, 420);
             float y = Title(card, "Credits", -44) - 40;
             string text =
-                "<b>Mahjong Abilities</b>\nDesigned and built with Claude\n\n" +
+                "<b>Tilecaster</b>\nA Mahjong Solitaire adventure\nDesigned and built with Claude\n\n" +
                 "<color=#e2bd62>Tile art &amp; interface</color>\nOriginal, made for this game\n\n" +
                 "<color=#e2bd62>Music &amp; sound effects</color>\nOriginal, composed for this game\n\n" +
                 "<color=#e2bd62>Fonts</color>\nCinzel, Inter, Noto Serif SC\nSIL Open Font License 1.1";
@@ -578,66 +579,112 @@ namespace Mahjong
         }
 
         // ================= main menu =================
+        // ================= main menu ("Journey") =================
+        RectTransform menuBackdrop;
+        Text menuChapterText, menuProgressText;
+        Image menuProgressFill;
+
         void BuildMainMenu()
         {
+            // full-screen scenic backdrop (outside the safe area so it fills behind notches)
+            menuBackdrop = Stretch("MenuBackdrop", transform);
+            menuBackdrop.SetAsFirstSibling();
+            var bgImg = menuBackdrop.gameObject.AddComponent<Image>();
+            bgImg.sprite = TileArt.UI("menu_bg"); bgImg.raycastTarget = false; bgImg.preserveAspect = false;
+            var fitter = menuBackdrop.gameObject.AddComponent<AspectRatioFitter>();
+            fitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent; fitter.aspectRatio = 390f / 844f;
+            var amb = menuBackdrop.gameObject.AddComponent<MenuAmbience>();
+            amb.Build(menuBackdrop);
+
             mainMenu = Stretch("MainMenu", safe);
-            var fan = Rect("Fan", mainMenu, V(0.5f, 1), V(0.5f, 1), V(0.5f, 0.5f), V(0, -190), V(10, 10));
-            (int kind, float x, float y, float rot)[] tiles = { (27, -78, -8, 14), (32, 74, -6, -12), (31, -2, 4, 0) };
+
+            // logo: three tiles that float gently, then the wordmark
+            var fan = Rect("Fan", mainMenu, V(0.5f, 1), V(0.5f, 1), V(0.5f, 0.5f), V(0, -150), V(10, 10));
+            (int kind, float x, float y, float rot)[] tiles = { (27, -70, -6, 13), (32, 66, -4, -11), (31, -2, 6, 0) };
             foreach (var t in tiles)
             {
-                var r = Rect("Tile", fan, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), V(t.x, t.y), V(84, 109));
+                var r = Rect("Tile", fan, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), V(t.x, t.y), V(74, 96));
                 r.localRotation = Quaternion.Euler(0, 0, t.rot);
                 var img = r.gameObject.AddComponent<Image>();
                 img.sprite = TileArt.Face(t.kind); img.raycastTarget = false;
+                amb.Bob(r);
             }
-            var badge = Rect("Badge", fan, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), V(34, 52), V(40, 40));
+            var badge = Rect("Badge", fan, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), V(30, 46), V(36, 36));
             Img(badge, "card_bomb").sprite = TileArt.Badge(Ability.Bomb);
+            amb.Bob(badge);
 
-            var title = Label(mainMenu, "MAHJONG", TileArt.CinzelBold, 52, Ivory, V(0.5f, 1), V(0, -312), V(390, 64));
-            var sh = title.gameObject.AddComponent<Shadow>(); sh.effectColor = new Color(0, 0, 0, 0.55f); sh.effectDistance = new Vector2(0, -3);
-            Label(mainMenu, Spaced("ABILITIES"), TileArt.CinzelSemi, 16, Gold, V(0.5f, 1), V(0, -356), V(390, 24));
-            Img(Rect("Ornament", mainMenu, V(0.5f, 1), V(0.5f, 1), V(0.5f, 0.5f), V(0, -384), V(220, 14)), "ornament");
+            var logo = Rect("Logo", mainMenu, V(0.5f, 1), V(0.5f, 1), V(0.5f, 0.5f), V(0, -262), V(372, 80));
+            Img(logo, "logo_tilecaster");
+            Label(mainMenu, Spaced("MAHJONG SOLITAIRE"), TileArt.CinzelSemi, 12, GoldLight, V(0.5f, 1), V(0, -306), V(390, 20));
 
-            var play = Rect("Play", mainMenu, V(0.5f, 0), V(0.5f, 0), V(0.5f, 0.5f), V(0, 300), V(250, 68));
+            // journey card: chapter, progress and the big play button
+            var card = Rect("Journey", mainMenu, V(0.5f, 0), V(0.5f, 0), V(0.5f, 0.5f), V(0, 330), V(330, 192));
+            Img(card, "menu_card", Color.white, true);
+            Label(card, Spaced("CONTINUE YOUR JOURNEY"), TileArt.InterSemi, 9.5f, new Color(Gold.r, Gold.g, Gold.b, 0.85f), V(0.5f, 1), V(0, -24), V(300, 16));
+            menuChapterText = Label(card, "", TileArt.CinzelBold, 19, Ivory, V(0.5f, 1), V(0, -50), V(310, 28));
+            var track = Rect("Track", card, V(0.5f, 1), V(0.5f, 1), V(0.5f, 0.5f), V(-26, -82), V(206, 8));
+            Img(track, "bar_track", Color.white, true);
+            var fill = Rect("Fill", track, V(0, 0), V(0, 1), V(0, 0.5f), Vector2.zero, V(60, 0));
+            menuProgressFill = Img(fill, "bar_fill", Color.white, true);
+            Img(Rect("Star", card, V(0.5f, 1), V(0.5f, 1), V(0.5f, 0.5f), V(96, -82), V(16, 16)), "star_full");
+            menuProgressText = Label(card, "", TileArt.CinzelBold, 12, GoldLight, V(0.5f, 1), V(126, -82), V(50, 18));
+
+            var glow = Rect("Glow", card, V(0.5f, 0), V(0.5f, 0), V(0.5f, 0.5f), V(0, 46), V(340, 120));
+            Img(glow, "glow_gold");
+            amb.Pulse(glow);
+            var play = Rect("Play", card, V(0.5f, 0), V(0.5f, 0), V(0.5f, 0.5f), V(0, 46), V(270, 62));
             Img(play, "btn_gold", Color.white, true, true);
-            Img(Rect("Icon", play, V(0, 0.5f), V(0, 0.5f), V(0.5f, 0.5f), V(40, 0), V(26, 26)), "icon_play", Ink);
+            Img(Rect("Icon", play, V(0, 0.5f), V(0, 0.5f), V(0.5f, 0.5f), V(42, 0), V(24, 24)), "icon_play", Ink);
             menuPlayText = Label(play, "PLAY", TileArt.CinzelBold, 20, Ink, V(0.5f, 0.5f), V(14, 1), V(220, 60));
             Clickable(play, () => game.PlayContinue());
 
-            var levels = Rect("Levels", mainMenu, V(0.5f, 0), V(0.5f, 0), V(0.5f, 0.5f), V(0, 222), V(250, 52));
+            // levels + total stars
+            var levels = Rect("Levels", mainMenu, V(0.5f, 0), V(0.5f, 0), V(0.5f, 0.5f), V(-46, 196), V(196, 50));
             Img(levels, "btn_dark", Color.white, true, true);
-            Img(Rect("Icon", levels, V(0, 0.5f), V(0, 0.5f), V(0.5f, 0.5f), V(40, 0), V(20, 20)), "icon_levels", Gold);
-            Label(levels, "LEVELS", TileArt.CinzelSemi, 16, GoldLight, V(0.5f, 0.5f), V(14, 1), V(220, 52));
+            Img(Rect("Icon", levels, V(0, 0.5f), V(0, 0.5f), V(0.5f, 0.5f), V(34, 0), V(20, 20)), "icon_levels", Gold);
+            Label(levels, "LEVELS", TileArt.CinzelSemi, 15, GoldLight, V(0.5f, 0.5f), V(12, 1), V(160, 50));
             Clickable(levels, () => game.ShowLevels());
 
-            var starRow = Rect("Stars", mainMenu, V(0.5f, 0), V(0.5f, 0), V(0.5f, 0.5f), V(0, 160), V(200, 28));
-            Img(Rect("Star", starRow, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), V(-46, 0), V(24, 24)), "star_full");
-            menuStarsText = Label(starRow, "0 / 120", TileArt.CinzelBold, 15, GoldLight, V(0.5f, 0.5f), V(14, 0), V(120, 28));
+            var starPill = Rect("Stars", mainMenu, V(0.5f, 0), V(0.5f, 0), V(0.5f, 0.5f), V(110, 196), V(110, 50));
+            Img(starPill, "btn_dark", new Color(1, 1, 1, 0.9f), true);
+            Img(Rect("Star", starPill, V(0, 0.5f), V(0, 0.5f), V(0.5f, 0.5f), V(24, 1), V(20, 20)), "star_full");
+            menuStarsText = Label(starPill, "0", TileArt.CinzelBold, 14, GoldLight, V(0.5f, 0.5f), V(12, 1), V(90, 40));
 
             float[] xs = { -70, 0, 70 };
             string[] icons = { "gear", "help", "info" };
             Action[] actions = { () => game.OpenSettings(), () => ShowHowTo(HidePanel), () => ShowCredits(HidePanel) };
             for (int i = 0; i < 3; i++)
             {
-                var b = Rect("Round_" + icons[i], mainMenu, V(0.5f, 0), V(0.5f, 0), V(0.5f, 0.5f), V(xs[i], 72), V(50, 50));
+                var b = Rect("Round_" + icons[i], mainMenu, V(0.5f, 0), V(0.5f, 0), V(0.5f, 0.5f), V(xs[i], 92), V(50, 50));
                 Img(b, "btn_round", Color.white, false, true);
                 Img(Rect("Icon", b, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), Vector2.zero, V(22, 22)), "icon_" + icons[i], Gold);
                 int k = i; Clickable(b, actions[k]);
             }
             mainMenu.gameObject.SetActive(false);
+            menuBackdrop.gameObject.SetActive(false);
         }
 
         public void ShowMainMenu(int continueLevel, bool allDone, int stars, int maxStars)
         {
             HideMenus();
             mainMenu.gameObject.SetActive(true);
+            menuBackdrop.gameObject.SetActive(true);
+            int lv = Mathf.Clamp(continueLevel, 1, LevelDatabase.Count);
+            var ch = LevelDatabase.Chapters[LevelDatabase.Get(lv).Chapter];
+            int chStars = 0;
+            for (int n = ch.First; n <= ch.Last; n++) chStars += PlayerPrefs.GetInt("stars_" + n, 0);
+            int chMax = (ch.Last - ch.First + 1) * 3;
+            menuChapterText.text = allDone ? "Every board cleared!" : ch.Name;
+            menuProgressText.text = chStars + "/" + chMax;
+            menuProgressFill.rectTransform.sizeDelta = new Vector2(Mathf.Max(6f, 206f * chStars / Mathf.Max(1, chMax)), 0);
             menuPlayText.text = allDone ? "PLAY AGAIN" : continueLevel <= 1 ? "PLAY" : "LEVEL " + continueLevel;
-            menuStarsText.text = stars + " / " + maxStars;
+            menuStarsText.text = stars + "/" + maxStars;
         }
 
         public void HideMenus()
         {
             mainMenu.gameObject.SetActive(false);
+            if (menuBackdrop != null) menuBackdrop.gameObject.SetActive(false);
             levelSelect.gameObject.SetActive(false);
         }
 
@@ -788,6 +835,95 @@ namespace Mahjong
             t.raycastTarget = false;
             t.text = text;
             return t;
+        }
+    }
+
+    /// <summary>Main menu atmosphere: rising lanterns, falling petals, floating logo tiles, a pulsing glow.</summary>
+    public class MenuAmbience : MonoBehaviour
+    {
+        struct Lantern { public RectTransform rt, glow; public Image glowImg; public float x, speed, phase, scale; }
+        struct Petal { public RectTransform rt; public float x, speed, drift, phase, spin; }
+        readonly List<Lantern> lanterns = new List<Lantern>();
+        readonly List<Petal> petals = new List<Petal>();
+        readonly List<(RectTransform rt, Vector2 basePos, float phase)> bobs = new List<(RectTransform, Vector2, float)>();
+        readonly List<RectTransform> pulses = new List<RectTransform>();
+        RectTransform root;
+        const float W = 390f, H = 844f;
+
+        public void Build(RectTransform parent)
+        {
+            root = parent;
+            var rnd = new System.Random(5);
+            float[] xs = { -150, 140, -95, 165, 30 };
+            for (int i = 0; i < xs.Length; i++)
+            {
+                float sc = 0.45f + 0.55f * (float)rnd.NextDouble();
+                var glow = Make("LanternGlow", "lantern_glow", 80 * sc * 1.4f, 80 * sc * 1.4f);
+                var body = Make("Lantern", "lantern", 36 * sc, 54 * sc);
+                var l = new Lantern { rt = body, glow = glow, glowImg = glow.GetComponent<Image>(), x = xs[i], speed = 9f + 10f * sc, phase = (float)rnd.NextDouble() * 6.28f, scale = sc };
+                float y = -H / 2 + (float)rnd.NextDouble() * H;
+                body.anchoredPosition = new Vector2(l.x, y);
+                body.GetComponent<Image>().color = new Color(1, 1, 1, 0.55f + 0.45f * sc);
+                lanterns.Add(l);
+            }
+            for (int i = 0; i < 14; i++)
+            {
+                var rt = Make("Petal", "petal", 12, 9);
+                var p = new Petal { rt = rt, x = -W / 2 + (float)rnd.NextDouble() * W, speed = 22f + 26f * (float)rnd.NextDouble(), drift = 10f + 18f * (float)rnd.NextDouble(), phase = (float)rnd.NextDouble() * 6.28f, spin = 40f + 120f * (float)rnd.NextDouble() };
+                rt.anchoredPosition = new Vector2(p.x, H / 2 - (float)rnd.NextDouble() * H);
+                rt.localScale = Vector3.one * (0.7f + 0.6f * (float)rnd.NextDouble());
+                petals.Add(p);
+            }
+        }
+
+        RectTransform Make(string name, string sprite, float w, float h)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            var rt = (RectTransform)go.transform;
+            rt.SetParent(root, false);
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = new Vector2(w, h);
+            var img = go.AddComponent<Image>();
+            img.sprite = TileArt.UI(sprite); img.raycastTarget = false;
+            return rt;
+        }
+
+        public void Bob(RectTransform rt) => bobs.Add((rt, rt.anchoredPosition, bobs.Count * 1.7f));
+        public void Pulse(RectTransform rt) => pulses.Add(rt);
+
+        void Update()
+        {
+            float t = Time.unscaledTime, dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            // the backdrop is scaled to fill the screen; work in its own 390x844 space
+            float sx = root.rect.width / W, sy = root.rect.height / H;
+            for (int i = 0; i < lanterns.Count; i++)
+            {
+                var l = lanterns[i];
+                var p = l.rt.anchoredPosition;
+                p.y += l.speed * dt * sy;
+                if (p.y > root.rect.height / 2 + 60) p.y = -root.rect.height / 2 - 60;
+                p.x = (l.x + Mathf.Sin(t * 0.35f + l.phase) * 14f) * sx;
+                l.rt.anchoredPosition = p;
+                l.rt.localRotation = Quaternion.Euler(0, 0, Mathf.Sin(t * 0.7f + l.phase) * 4f);
+                l.glow.anchoredPosition = p + new Vector2(0, -2);
+                float a = 0.55f + 0.25f * Mathf.Sin(t * 2.1f + l.phase * 3f);
+                l.glowImg.color = new Color(1, 1, 1, a * (0.5f + 0.5f * l.scale));
+            }
+            for (int i = 0; i < petals.Count; i++)
+            {
+                var pe = petals[i];
+                var p = pe.rt.anchoredPosition;
+                p.y -= pe.speed * dt * sy;
+                p.x += (Mathf.Sin(t * 0.9f + pe.phase) * pe.drift + 14f) * dt * sx;
+                if (p.y < -root.rect.height / 2 - 20) { p.y = root.rect.height / 2 + 20; p.x = (-W / 2 + UnityEngine.Random.value * W) * sx; }
+                if (p.x > root.rect.width / 2 + 20) p.x = -root.rect.width / 2 - 20;
+                pe.rt.anchoredPosition = p;
+                pe.rt.localRotation = Quaternion.Euler(0, 0, t * pe.spin + pe.phase * 57f);
+            }
+            foreach (var b in bobs)
+                if (b.rt != null) b.rt.anchoredPosition = b.basePos + new Vector2(0, Mathf.Sin(t * 1.3f + b.phase) * 4f);
+            foreach (var g in pulses)
+                if (g != null) { float k = 0.5f + 0.5f * Mathf.Sin(t * 2.4f); g.localScale = new Vector3(0.92f + 0.1f * k, 0.85f + 0.15f * k, 1); g.GetComponent<Image>().color = new Color(1, 1, 1, 0.45f + 0.4f * k); }
         }
     }
 }

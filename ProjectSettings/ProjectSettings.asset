@@ -590,7 +590,10 @@ PlayerSettings:
   webGLCloseOnQuit: 0
   webWasm2023: 0
   webEnableSubmoduleStrippingCompatibility: 0
-  scriptingDefineSymbols: {}
+  scriptingDefineSymbols:
+    Android: MAHJONG_LEVELPLAY
+    Standalone: LEVELPLAY_DEPENDENCIES_INSTALLED;MAHJONG_LEVELPLAY
+    iPhone: MAHJONG_LEVELPLAY
   additionalCompilerArguments: {}
   platformArchitecture: {}
   scriptingBackend: {}

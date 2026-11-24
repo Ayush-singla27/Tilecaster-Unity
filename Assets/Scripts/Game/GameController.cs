@@ -77,6 +77,7 @@ namespace Mahjong
         {
             EnterMenus();
             ui.ShowMainMenu(ContinueLevel, AllCleared, TotalStars, LevelDatabase.Count * 3);
+            if (!Ads.ConsentAnswered) Invoke(nameof(AskConsent), 0.6f);
         }
 
         public void ShowLevels()
@@ -496,7 +497,7 @@ namespace Mahjong
         {
             if (!state.CanRecoverFromStuck)
             {
-                if (adShuffleUsed) { Lose("No more matches", "No free pairs left and nothing to get you out."); return; }
+                if (adShuffleUsed || !Ads.Enabled) { Lose("No more matches", "No free pairs left and nothing to get you out."); return; }
                 finished = true;
                 AudioManager.Duck(3f);
                 AudioManager.Play(Sfx.Lose, 0f);
@@ -513,7 +514,7 @@ namespace Mahjong
                 return;
             }
             bool hasAbility = state.Charges[(int)Ability.Seeker] > 0 || state.Charges[(int)Ability.Bomb] > 0 || state.Charges[(int)Ability.Wild] > 0;
-            bool adShuffle = state.Shuffles == 0 && !adShuffleUsed;
+            bool adShuffle = state.Shuffles == 0 && !adShuffleUsed && Ads.Enabled;
             ui.ShowPanel("No free pairs", "Use an ability, shuffle or undo.", -1,
                 ("Use an ability", () => ui.HidePanel(), hasAbility),
                 adShuffle ? ("@ad Free shuffle", (System.Action)WatchAdForShuffle, true) : ("Shuffle (" + state.Shuffles + ")", (System.Action)UseShuffle, state.Shuffles > 0),
@@ -524,9 +525,9 @@ namespace Mahjong
         // ---------------- rewarded ads (always opt-in, only when you're out of moves or stuck) ----------------
         void OutOfMoves()
         {
-            if (adContinues >= Ads.MaxContinuesPerLevel)
+            if (adContinues >= Ads.MaxContinuesPerLevel || !Ads.Enabled)
             {
-                Lose("Out of moves", "You used all your moves, including the bonus ones.");
+                Lose("Out of moves", adContinues > 0 ? "You used all your moves, including the bonus ones." : "You used all " + state.MoveLimit + " moves.");
                 return;
             }
             finished = true;
@@ -545,8 +546,22 @@ namespace Mahjong
             show();
         }
 
+        void AskConsent()
+        {
+            if (Ads.ConsentAnswered || ui.PanelOpen) return;
+            ui.ShowConsent(Ads.SetConsent);
+        }
+
+        /// <summary>Make sure the privacy question has been answered before the first ad.</summary>
+        void WithConsent(System.Action then)
+        {
+            if (Ads.ConsentAnswered) { then(); return; }
+            ui.ShowConsent(v => { Ads.SetConsent(v); then(); });
+        }
+
         void WatchAdForMoves()
         {
+            if (!Ads.ConsentAnswered) { WithConsent(WatchAdForMoves); return; }
             Ads.ShowRewarded(Ads.PlacementMoves, () =>
             {
                 adContinues++;
@@ -558,6 +573,7 @@ namespace Mahjong
 
         void WatchAdForShuffle()
         {
+            if (!Ads.ConsentAnswered) { WithConsent(WatchAdForShuffle); return; }
             Ads.ShowRewarded(Ads.PlacementShuffle, () =>
             {
                 adShuffleUsed = true;

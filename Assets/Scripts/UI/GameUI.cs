@@ -449,6 +449,20 @@ namespace Mahjong
             Clickable(link, onClick);
         }
 
+        /// <summary>One-time ads & privacy choice (also changeable in Settings).</summary>
+        public void ShowConsent(Action<bool> onChoice)
+        {
+            var card = OpenCard(320, 430);
+            float y = Title(card, "Ads & privacy", -44) - 30;
+            var body = Label(card, "Tilecaster is free. Ads only play when you choose to watch one, for extra moves or a free shuffle.\n\nOur ad partners can use data from your device, like an advertising ID, to show ads that suit you. Without it you still get ads, just less relevant ones. You can change this any time in Settings.",
+                TileArt.InterSemi, 13, Muted, V(0.5f, 1), V(0, y - 80), V(272, 170));
+            body.horizontalOverflow = HorizontalWrapMode.Wrap; body.lineSpacing = 1.1f;
+            y -= 196;
+            PanelButton(card, "Allow personalized ads", true, y, () => { HidePanel(); onChoice(true); }, true, 266); y -= 58;
+            PanelButton(card, "Non-personalized only", false, y, () => { HidePanel(); onChoice(false); }, true, 266);
+            if (AdConfig.HasPrivacyPolicy) AddPanelLink("Privacy policy", () => Application.OpenURL(AdConfig.PrivacyPolicyUrl));
+        }
+
         public void ShowReport(string email, Action writeEmail, Action back)
         {
             var card = OpenCard(320, 490);
@@ -500,14 +514,16 @@ namespace Mahjong
         // ---------- settings ----------
         public void ShowSettings(Action onBack)
         {
-            var card = OpenCard(320, 576);
+            var card = OpenCard(320, 636 + (AdConfig.HasPrivacyPolicy ? 56 : 0));
             float y = Title(card, "Settings", -44) - 44;
             SettingRow(card, y, "music", "Music", () => Settings.Music, v => Settings.Music = v); y -= 60;
             SettingRow(card, y, "sound", "Sound effects", () => Settings.Sound, v => Settings.Sound = v); y -= 60;
-            SettingRow(card, y, "vibrate", "Vibration", () => Settings.Vibration, v => Settings.Vibration = v); y -= 70;
+            SettingRow(card, y, "vibrate", "Vibration", () => Settings.Vibration, v => Settings.Vibration = v); y -= 60;
+            SettingRow(card, y, "ad_light", "Personalized ads", () => Ads.PersonalizedConsent, v => Ads.SetConsent(v)); y -= 70;
             PanelButton(card, "How to play", false, y, () => ShowHowTo(() => ShowSettings(onBack)), true, 260); y -= 56;
             PanelButton(card, "Credits", false, y, () => ShowCredits(() => ShowSettings(onBack)), true, 260); y -= 56;
             PanelButton(card, "Report a problem", false, y, () => game.ReportProblem(() => ShowSettings(onBack)), true, 260); y -= 56;
+            if (AdConfig.HasPrivacyPolicy) { PanelButton(card, "Privacy policy", false, y, () => Application.OpenURL(AdConfig.PrivacyPolicyUrl), true, 260); y -= 56; }
             PanelButton(card, "Reset progress", false, y, () => game.ResetProgress(), true, 260); y -= 56;
             PanelButton(card, "Done", true, y - 6, onBack, true, 260);
         }

@@ -9,8 +9,7 @@ namespace Mahjong
     /// </summary>
     public static class Report
     {
-        // TODO: replace with the real support address before publishing.
-        public const string Email = "tilecaster.support@example.com";
+        public const string Email = "gamedev.sidequest@gmail.com";
 
         /// <summary>Non-personal details that let us recreate the exact board. No IDs of any kind.</summary>
         public static string Details(LevelConfig level, GameState state)

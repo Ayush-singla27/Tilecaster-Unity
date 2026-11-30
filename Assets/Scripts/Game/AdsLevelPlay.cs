@@ -21,17 +21,18 @@ namespace Mahjong
         public LevelPlayRewardedProvider(string appKey, string adUnitId)
         {
             this.adUnitId = adUnitId;
-            ApplyConsent(Ads.PersonalizedConsent);
-            LevelPlayPrivacySettings.SetCOPPA(false);   // Tilecaster is not directed at children
+            ApplyPrivacy();
             LevelPlay.OnInitSuccess += OnInit;
             LevelPlay.OnInitFailed += e => { Debug.LogWarning("[Ads] LevelPlay init failed: " + e); AdsRunner.Run(RetryInit(appKey)); };
             LevelPlay.Init(appKey);
         }
 
-        public static void ApplyConsent(bool personalized)
+        /// <summary>Non-personalized ads for every player, set before LevelPlay starts.</summary>
+        static void ApplyPrivacy()
         {
-            LevelPlayPrivacySettings.SetGDPRConsent(personalized);
-            LevelPlayPrivacySettings.SetCCPA(!personalized);   // true = opted out of "sale" of personal data
+            LevelPlayPrivacySettings.SetGDPRConsent(false);   // no consent to personalized ads (EU/UK)
+            LevelPlayPrivacySettings.SetCCPA(true);           // opted out of "sale"/sharing of personal data (US states)
+            LevelPlayPrivacySettings.SetCOPPA(false);         // Tilecaster is not directed at children
         }
 
         IEnumerator RetryInit(string appKey)

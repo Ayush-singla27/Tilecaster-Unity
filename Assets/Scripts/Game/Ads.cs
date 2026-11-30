@@ -26,25 +26,13 @@ namespace Mahjong
         public static IRewardedAdProvider Provider { get; private set; }
         public static bool Showing { get; private set; }
 
-        // ---------- privacy consent (asked once, changeable in Settings) ----------
-        const string ConsentKey = "ads_consent";   // -1 = not asked yet, 0 = non-personalized only, 1 = personalized allowed
-        public static bool ConsentAnswered => PlayerPrefs.GetInt(ConsentKey, -1) >= 0;
-        public static bool PersonalizedConsent => PlayerPrefs.GetInt(ConsentKey, -1) == 1;
+        // Privacy: Tilecaster always asks for non-personalized ads only (no interest-based targeting),
+        // so there is no consent prompt or Settings toggle. See LevelPlayRewardedProvider.ApplyPrivacy.
 
-        public static void SetConsent(bool personalized)
-        {
-            PlayerPrefs.SetInt(ConsentKey, personalized ? 1 : 0);
-            PlayerPrefs.Save();
-#if MAHJONG_LEVELPLAY && !UNITY_EDITOR
-            if (Provider is LevelPlayRewardedProvider) LevelPlayRewardedProvider.ApplyConsent(personalized);
-#endif
-            Init();
-        }
-
-        /// <summary>Starts the ad network. Waits until the player has answered the privacy question.</summary>
+        /// <summary>Starts the ad network.</summary>
         public static void Init()
         {
-            if (Provider != null || !ConsentAnswered) return;
+            if (Provider != null) return;
 #if MAHJONG_LEVELPLAY && !UNITY_EDITOR
             if (AdConfig.IsConfigured) Provider = new LevelPlayRewardedProvider(AdConfig.AppKey, AdConfig.RewardedAdUnitId);
             else

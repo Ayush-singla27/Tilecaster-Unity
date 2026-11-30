@@ -77,7 +77,6 @@ namespace Mahjong
         {
             EnterMenus();
             ui.ShowMainMenu(ContinueLevel, AllCleared, TotalStars, LevelDatabase.Count * 3);
-            if (!Ads.ConsentAnswered) Invoke(nameof(AskConsent), 0.6f);
         }
 
         public void ShowLevels()
@@ -546,22 +545,8 @@ namespace Mahjong
             show();
         }
 
-        void AskConsent()
-        {
-            if (Ads.ConsentAnswered || ui.PanelOpen) return;
-            ui.ShowConsent(Ads.SetConsent);
-        }
-
-        /// <summary>Make sure the privacy question has been answered before the first ad.</summary>
-        void WithConsent(System.Action then)
-        {
-            if (Ads.ConsentAnswered) { then(); return; }
-            ui.ShowConsent(v => { Ads.SetConsent(v); then(); });
-        }
-
         void WatchAdForMoves()
         {
-            if (!Ads.ConsentAnswered) { WithConsent(WatchAdForMoves); return; }
             Ads.ShowRewarded(Ads.PlacementMoves, () =>
             {
                 adContinues++;
@@ -573,7 +558,6 @@ namespace Mahjong
 
         void WatchAdForShuffle()
         {
-            if (!Ads.ConsentAnswered) { WithConsent(WatchAdForShuffle); return; }
             Ads.ShowRewarded(Ads.PlacementShuffle, () =>
             {
                 adShuffleUsed = true;

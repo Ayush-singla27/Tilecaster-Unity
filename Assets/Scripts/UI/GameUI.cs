@@ -369,7 +369,10 @@ namespace Mahjong
 
         float Title(RectTransform card, string title, float y)
         {
-            Label(card, title.ToUpperInvariant(), TileArt.CinzelBold, 24, GoldTitle, V(0.5f, 1), V(0, y), V(300, 34));
+            // Long titles shrink to fit inside the card (keeps a 24 px margin each side).
+            float maxW = Mathf.Max(180f, card.sizeDelta.x - 48f);
+            var t = Label(card, title.ToUpperInvariant(), TileArt.CinzelBold, 24, GoldTitle, V(0.5f, 1), V(0, y), V(maxW, 34));
+            while (t.fontSize > 15 && t.preferredWidth > maxW) t.fontSize--;
             Img(Rect("Ornament", card, V(0.5f, 1), V(0.5f, 1), V(0.5f, 0.5f), V(0, y - 28), V(200, 13)), "ornament");
             return y - 28;
         }
@@ -613,17 +616,16 @@ namespace Mahjong
         // ---------- credits ----------
         public void ShowCredits(Action onBack)
         {
-            var card = OpenCard(320, 420);
+            var card = OpenCard(320, 370);
             float y = Title(card, "Credits", -44) - 40;
             string text =
-                "<b>Tilecaster</b>\nA Mahjong Solitaire adventure\nDesigned and built with Claude\n\n" +
-                "<color=#e2bd62>Tile art &amp; interface</color>\nOriginal, made for this game\n\n" +
-                "<color=#e2bd62>Music &amp; sound effects</color>\nOriginal, composed for this game\n\n" +
-                "<color=#e2bd62>Fonts</color>\nCinzel, Inter, Noto Serif SC\nSIL Open Font License 1.1";
-            var t = Label(card, text.Replace("&amp;", "&"), TileArt.InterSemi, 13, Ivory, V(0.5f, 1), V(0, y - 110), V(280, 240));
+                "<b>Tilecaster</b>\nA Mahjong Solitaire adventure\n\n" +
+                "<color=#e2bd62>Tile art & interface</color>\nOriginal\n\n" +
+                "<color=#e2bd62>Music & sound effects</color>\nOriginal";
+            var t = Label(card, text, TileArt.InterSemi, 13, Ivory, V(0.5f, 1), V(0, y - 70), V(280, 150));
             t.horizontalOverflow = HorizontalWrapMode.Wrap;
             t.lineSpacing = 1.1f;
-            PanelButton(card, "Back", true, -370, onBack);
+            PanelButton(card, "Back", true, -312, onBack);
         }
 
         // ================= main menu =================

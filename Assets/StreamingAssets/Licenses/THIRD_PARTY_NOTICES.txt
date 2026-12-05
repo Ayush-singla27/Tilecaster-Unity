@@ -43,7 +43,22 @@ others and are used under their licences.
    FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
    IN THE SOFTWARE.
 
-5. Newtonsoft.Json and related components (via Unity's Newtonsoft package)
+5. Android libraries included in the Android build
+   - AndroidX libraries (activity, appcompat, core, fragment, lifecycle,
+     room, sqlite, startup, webkit, work and their dependencies)
+     Copyright The Android Open Source Project - Apache License 2.0
+   - Kotlin standard library and kotlinx.coroutines
+     Copyright JetBrains s.r.o. and Kotlin Programming Language contributors
+     - Apache License 2.0
+   - Protocol Buffers (lite runtime) - Copyright 2008 Google Inc.
+     - BSD 3-Clause License, full text in Protobuf-BSD-3-Clause.txt
+   - Google Play services ads-identifier - Google LLC, Android Software
+     Development Kit License Agreement
+   - ironSource / Unity LevelPlay mediation SDK, Ad Quality SDK, Unity Ads
+     SDK and adapter - Unity Technologies, LevelPlay terms of service
+   Full text of the Apache License 2.0 is in Apache-2.0.txt.
+
+6. Newtonsoft.Json and related components (via Unity's Newtonsoft package)
 
 This package contains third-party software components governed by the license(s) indicated below:
 ---------

@@ -247,6 +247,15 @@ icon_html += big_tile(330, 420, 32, -14, 7.0) + big_tile(560, 430, 31, 10, 7.6)
 icon_html += circ(800, 250, 230, 'display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 35% 30%,#ffb08a,#d8431f 70%);border:16px solid #f5d06b;box-shadow:0 18px 40px rgba(0,0,0,.5),0 0 60px 20px rgba(255,140,80,.45)', svg('bomb', 130, '#fff', 2.4))
 add('app_icon', 1024, 1024, 1, icon_html, folder='icon')
 
+# Android adaptive icon layers (108dp canvas, launcher crops to a shape; keep art inside the 66dp safe circle)
+icon_bg = abs_(0, 0, 1024, 1024, 'background:radial-gradient(ellipse 80% 80% at 50% 40%,#1a7a5e 0%,#0b3f31 60%,#04190f 100%)')
+icon_bg += abs_(0, 0, 1024, 1024, 'background:radial-gradient(circle at 50% 50%,rgba(245,208,107,.22),rgba(245,208,107,0) 55%)')
+icon_fg_art = big_tile(330, 420, 32, -14, 7.0) + big_tile(560, 430, 31, 10, 7.6)
+icon_fg_art += circ(800, 250, 230, 'display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 35% 30%,#ffb08a,#d8431f 70%);border:16px solid #f5d06b;box-shadow:0 18px 40px rgba(0,0,0,.5),0 0 60px 20px rgba(255,140,80,.45)', svg('bomb', 130, '#fff', 2.4))
+icon_fg = '<div style="position:absolute;left:0;top:0;width:1024px;height:1024px;transform-origin:550px 425px;transform:translate(-38px,87px) scale(0.62)">' + icon_fg_art + '</div>'
+add('app_icon_adaptive_bg', 1024, 1024, 1, icon_bg, folder='icon')
+add('app_icon_adaptive_fg', 1024, 1024, 1, icon_fg, folder='icon')
+
 PAGE = '''<!doctype html><html><head><meta charset="utf-8"><style>
 @font-face{font-family:'NotoSC';src:url('file://%s/notoserifsc_NotoSerifSC[wght].ttf');font-weight:200 900}
 @font-face{font-family:'Cinzel';src:url('file:///home/claude/art/fonts/Cinzel-Bold.ttf');font-weight:700}

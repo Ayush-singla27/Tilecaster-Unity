@@ -41,7 +41,9 @@ namespace Mahjong
         /// <summary>A solution already proven valid for the current board (kept up to date when possible).</summary>
         public List<(int a, int b)> KnownSolution;
 
-        readonly Stack<Board.Snapshot> history = new Stack<Board.Snapshot>();
+        /// <summary>One undo step: the board plus everything a clear changes (moves, ability charges, claimed power tiles).</summary>
+        struct Step { public Board.Snapshot board; public int moves; public int[] charges; public bool[] claimed; }
+        readonly Stack<Step> history = new Stack<Step>();
         readonly Random rng;
 
         public int MovesLeft => MoveLimit - MovesUsed;
@@ -122,7 +124,15 @@ namespace Mahjong
             for (int k = 0; k < Level.FrozenTiles && k < visible.Count; k++) Board.Frozen[visible[k]] = true;
         }
 
-        void Push() => history.Push(Board.Save());
+        void Push() => history.Push(MakeStep(Board.Save()));
+        Step MakeStep(Board.Snapshot board) => new Step { board = board, moves = MovesUsed, charges = (int[])Charges.Clone(), claimed = (bool[])PowerClaimed.Clone() };
+
+        /// <summary>Extra charge from outside the board (rewarded ad). Kept even if the player undoes earlier steps.</summary>
+        public void GrantCharge(Ability a)
+        {
+            Charges[(int)a]++;
+            foreach (var st in history) st.charges[(int)a]++;
+        }
 
         void Remove(int t, ActionResult r)
         {
@@ -466,7 +476,7 @@ namespace Mahjong
                     return ActionResult.Fail("Can't shuffle these tiles.");
                 }
             }
-            history.Push(snap);
+            history.Push(MakeStep(snap));
             Shuffles--;
             cacheTargets = null;
             KnownSolution = new List<(int a, int b)>();
@@ -480,9 +490,13 @@ namespace Mahjong
         {
             if (Undos <= 0) return ActionResult.Fail("No undos left.");
             if (history.Count == 0) return ActionResult.Fail("Nothing to undo.");
-            Board.Load(history.Pop()); KnownSolution = null; cacheTargets = null;
+            var st = history.Pop();
+            Board.Load(st.board); KnownSolution = null; cacheTargets = null;
+            MovesUsed = st.moves;                                   // the move comes back
+            System.Array.Copy(st.charges, Charges, Charges.Length);  // so do abilities spent (or earned) in that step
+            System.Array.Copy(st.claimed, PowerClaimed, PowerClaimed.Length);
             Undos--;
-            var r = new ActionResult { Ok = true, Message = "Undone. Moves and abilities are not refunded." };
+            var r = new ActionResult { Ok = true, Message = "Undone." };
             for (int i = 0; i < Board.Count; i++) r.Changed.Add(i);
             return r;
         }

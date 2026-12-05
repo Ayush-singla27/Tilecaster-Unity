@@ -231,15 +231,16 @@ namespace Mahjong
                             st.Match(fp[0].a, fp[0].b);
                             var r = st.Undo();
                             Check(r.Ok && Sig(B) == sig, "undo-restores-board", n);
-                            Check(st.MovesUsed == mu + 1 && st.Undos == 1, "undo-does-not-refund-moves", n);
+                            Check(st.MovesUsed == mu && st.Undos == 1, "undo-refunds-move", n);
                             var buried = Enumerable.Range(0, B.Count).Where(i => B.Present[i] && !B.IsFree(i)).ToList();
                             if (buried.Count > 0)
                             {
-                                string sig2 = Sig(B);
+                                string sig2 = Sig(B); int mu2 = st.MovesUsed; var before = (int[])st.Charges.Clone();
                                 var rs = st.Seek(buried[0]);
-                                int afterSeek = st.Charges[1];
+                                st.GrantCharge(Ability.Wild);   // an ad reward after the step must survive the undo
                                 var r2 = st.Undo();
-                                Check(rs.Ok && r2.Ok && Sig(B) == sig2 && st.Charges[1] == afterSeek, "undo-ability-not-refunded", n, rs.Message + "/" + r2.Message);
+                                bool chargesBack = st.Charges[1] == before[1] && st.Charges[2] == before[2] + 1 && st.Charges[0] == before[0] && st.Charges[3] == before[3];
+                                Check(rs.Ok && r2.Ok && Sig(B) == sig2 && st.MovesUsed == mu2 && chargesBack, "undo-refunds-ability-keeps-ad-reward", n, rs.Message + "/" + r2.Message);
                             }
                         }
                         var fresh = new GameState(lv, lv.Seed);

@@ -57,12 +57,18 @@ namespace Mahjong
             tint.sortingOrder = order + 1;
             ice.sortingOrder = order + 1;
             glow.sortingOrder = order + 2;
-            badge.sortingOrder = 20000 + order;
+            // The badge belongs to this tile's layer: tiles stacked on top cover it, so it can't look like theirs.
+            badgeOrderInLayer = layerBase + 2990;   // above every tile of this layer, below the next layer up
+            badgeOrderOnTop = 20000 + order;        // while aiming the Seeker every power tile is shown
+            badge.sortingOrder = badgeOrderInLayer;
         }
 
         /// <summary>Visual state for this frame.</summary>
-        public void SetLook(Color face, Color? glowCol, Color? tintCol, int powerAbility, bool buried, bool frozen = false)
+        int badgeOrderInLayer, badgeOrderOnTop;
+
+        public void SetLook(Color face, Color? glowCol, Color? tintCol, int powerAbility, bool buried, bool frozen = false, bool revealBadge = false)
         {
+            badge.sortingOrder = revealBadge ? badgeOrderOnTop : badgeOrderInLayer;
             Renderer.color = face;
             if (!thawing)
             {

@@ -597,7 +597,7 @@ namespace Mahjong
         {
             Ads.ShowRewarded(Ads.PlacementAbility, () =>
             {
-                state.Charges[(int)a]++;
+                state.GrantCharge(a);
                 string msg = "+1 " + GameState.AbilityNames[(int)a] + "!";
                 if (fromStuck) Resume(msg);
                 else { ui.HidePanel(); AudioManager.Play(Sfx.Earn, 0f); Refresh(); ui.Toast(msg, 1.8f); }
@@ -637,7 +637,7 @@ namespace Mahjong
                 if (bombPreview != null && bombPreview.Contains(i)) { glow = BlastGlow; tint = BlastTint; }
                 int power = state.HasPower(i) ? state.Power[i] : -1;
                 if (power >= 0) onBoard[power]++;
-                v.SetLook(face, glow, tint, power, !free, board.Frozen[i]);
+                v.SetLook(face, glow, tint, power, !free, board.Frozen[i], armed == Ability.Seeker);
             }
             ui.SetHud(level.Number, state.MovesLeft, board.Remaining, board.Count, state.Charges, onBoard, state.Shuffles, state.Undos, armed);
             ui.SetHints(state.Hints);

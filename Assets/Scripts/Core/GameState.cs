@@ -70,21 +70,23 @@ namespace Mahjong
             Power = new int[Board.Count];
             PowerClaimed = new bool[Board.Count];
             for (int i = 0; i < Power.Length; i++) Power[i] = -1;
+            var iceBlocked = OriginalPowerSpots(solution);   // same rng use as the tuned levels, so ice is unchanged
+            PlaceIce(solution, iceBlocked);
             PlacePowers(solution);
-            PlaceIce(solution);
             Solution.AddRange(solution);
             KnownSolution = new List<(int a, int b)>(solution);
         }
 
-        /// <summary>Power tiles go on tiles that come off late in the known solution, i.e. deeper in the layout.</summary>
-        void PlacePowers(List<(int, int)> solution)
+        /// <summary>
+        /// Where the original tuning put its power tiles (Level.IcePowers of them). Nothing is placed there any more:
+        /// it only keeps the random sequence and ice exactly as the levels were tuned and difficulty-ordered.
+        /// </summary>
+        bool[] OriginalPowerSpots(List<(int, int)> solution)
         {
-            var abilities = new List<int>();
-            for (int a = 0; a < AbilityCount; a++)
-                for (int c = 0; c < Level.PowerTiles[a]; c++) abilities.Add(a);
-            if (abilities.Count == 0) return;
-            DealGenerator.Shuffle(abilities, rng);
-
+            var spots = new bool[Board.Count];
+            int count = Level.IcePowers;
+            if (count <= 0) return spots;
+            DealGenerator.Shuffle(new List<int>(new int[count]), rng);
             var buried = new List<int>();
             var open = new List<int>();
             for (int p = solution.Count / 3; p < solution.Count; p++)
@@ -96,14 +98,72 @@ namespace Mahjong
             DealGenerator.Shuffle(buried, rng);
             DealGenerator.Shuffle(open, rng);
             buried.AddRange(open);
-            for (int i = 0; i < abilities.Count && i < buried.Count; i++) Power[buried[i]] = abilities[i];
+            for (int i = 0; i < count && i < buried.Count; i++) spots[buried[i]] = true;
+            return spots;
+        }
+
+        /// <summary>
+        /// Seeker and Wild (common, modest) go on upper tiles that come off early: easy to collect.
+        /// Bomb and Sweep (rare, powerful) go on buried tiles that come off late in the known solution.
+        /// Never on ice. Uses its own random stream so the board and ice never change.
+        /// </summary>
+        void PlacePowers(List<(int a, int b)> solution)
+        {
+            var prng = new Random(Level.Seed * 7919 + Level.Number * 31 + 5);
+            int n = solution.Count;
+            var used = new bool[Board.Count];
+
+            var weak = new List<int>();
+            for (int c = 0; c < Level.PowerTiles[(int)Ability.Seeker]; c++) weak.Add((int)Ability.Seeker);
+            for (int c = 0; c < Level.PowerTiles[(int)Ability.Wild]; c++) weak.Add((int)Ability.Wild);
+            DealGenerator.Shuffle(weak, prng);
+            var upper = new List<int>();
+            for (int p = n / 8; p < Math.Max(n / 8 + 1, n * 3 / 5); p++)
+            {
+                var (a, b) = solution[p];
+                upper.Add(Board.Slots[a].z >= Board.Slots[b].z ? a : b);   // the higher tile of each early pair
+            }
+            DealGenerator.Shuffle(upper, prng);
+            upper.Sort((x, y) => Board.Slots[y].z.CompareTo(Board.Slots[x].z));   // top layers first (stable after shuffle not needed)
+            Assign(weak, upper, used);
+
+            var strong = new List<int>();
+            for (int c = 0; c < Level.PowerTiles[(int)Ability.Bomb]; c++) strong.Add((int)Ability.Bomb);
+            for (int c = 0; c < Level.PowerTiles[(int)Ability.Sweep]; c++) strong.Add((int)Ability.Sweep);
+            DealGenerator.Shuffle(strong, prng);
+            var deep = new List<int>();
+            var deepOpen = new List<int>();
+            for (int p = n * 2 / 3; p < n; p++)
+            {
+                var (a, b) = solution[p];
+                int t = Board.IsFree(a) ? b : a;
+                (Board.IsFree(t) ? deepOpen : deep).Add(t);
+            }
+            DealGenerator.Shuffle(deep, prng);
+            DealGenerator.Shuffle(deepOpen, prng);
+            deep.AddRange(deepOpen);
+            Assign(strong, deep, used);
+        }
+
+        /// <summary>Gives each ability a tile from the candidates (skipping ice and taken tiles); falls back to any other tile.</summary>
+        void Assign(List<int> abilities, List<int> candidates, bool[] used)
+        {
+            int k = 0;
+            foreach (int t in candidates)
+            {
+                if (k >= abilities.Count) return;
+                if (used[t] || Board.Frozen[t]) continue;
+                Power[t] = abilities[k++]; used[t] = true;
+            }
+            for (int t = 0; t < Board.Count && k < abilities.Count; t++)
+                if (!used[t] && !Board.Frozen[t]) { Power[t] = abilities[k++]; used[t] = true; }
         }
 
         /// <summary>
         /// Ice goes only on tiles that, in the known solution, have a touching tile cleared before them.
         /// So replaying the solution always thaws each frozen tile before it is needed: the level stays solvable.
         /// </summary>
-        void PlaceIce(List<(int, int)> solution)
+        void PlaceIce(List<(int, int)> solution, bool[] blocked)
         {
             if (Level.FrozenTiles <= 0) return;
             var step = new int[Board.Count];
@@ -112,7 +172,7 @@ namespace Mahjong
             var hidden = new List<int>();
             for (int i = 0; i < Board.Count; i++)
             {
-                if (Power[i] >= 0) continue;
+                if (blocked[i]) continue;
                 int earliest = int.MaxValue;
                 foreach (int j in Board.Touching(i)) earliest = Math.Min(earliest, step[j]);
                 if (earliest >= step[i]) continue;

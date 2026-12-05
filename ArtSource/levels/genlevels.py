@@ -22,14 +22,14 @@ for k, v in L.items():
 ch1 = [
     (1, "starter", 101, 2, (0, 1, 0, 0), None, "Glowing tiles hold abilities. Clear one to earn it!"),
     (2, "wide", 202, -1, (1, 1, 0, 0), None, "Bomb: clears the top tiles in a + shape, plus their partners."),
-    (3, "pyramid2", 303, -2, (1, 0, 0, 1), None, "Sweep: clears up to 3 free pairs at once, for 1 move."),
-    (4, "twins", 404, -2, (1, 1, 1, 0), None, "Wild: match any two free tiles, even different ones."),
-    (5, "diamond", 505, -5, (1, 1, 1, 1), None, None),
-    (6, "pyramid3", 606, -12, (2, 1, 0, 1), None, None),
-    (7, "turtle", 707, -6, (1, 2, 1, 1), None, None),
-    (8, "twins", 808, -10, (1, 1, 0, 1), (1, 0, 0, 0), None),
-    (9, "fortress", 909, -17, (2, 1, 1, 2), None, None),
-    (10, "turtle", 1010, -8, (2, 1, 1, 1), None, None),
+    (3, "pyramid2", 303, -2, (0, 1, 0, 1), None, "Sweep: clears up to 3 free pairs at once, for 1 move."),
+    (4, "twins", 404, -2, (0, 1, 1, 1), None, "Wild: match any two free tiles, even different ones."),
+    (5, "diamond", 505, -5, (1, 2, 2, 0), None, None),
+    (6, "pyramid3", 606, -12, (0, 2, 2, 1), None, None),
+    (7, "turtle", 707, -6, (1, 2, 2, 0), None, None),
+    (8, "twins", 808, -10, (0, 2, 1, 1), (0, 1, 0, 0), None),
+    (9, "fortress", 909, -17, (1, 3, 3, 0), None, None),
+    (10, "turtle", 1010, -8, (0, 2, 2, 1), None, None),
 ]
 
 intros = {11: "Chapter 2: Bamboo Grove. New shapes to master.",
@@ -77,12 +77,17 @@ def pick_layouts():
     return out
 
 def powers(n_tiles, n):
-    div = 12 + 8 * tq(n)
-    total = max(3, round(n_tiles / div))
-    order = [0, 1, 3, 2] if n % 2 == 0 else [3, 0, 1, 2]
-    p = [0, 0, 0, 0]
-    for k in range(total): p[order[k % 4]] += 1
-    return tuple(p)
+    """Seeker and Wild are common (about one per 14 tiles, split evenly); Bomb and Sweep are rare:
+    exactly one of them per level (Bomb on odd levels, Sweep on even), because only Bomb and Sweep save moves
+    and the 3-star targets need something to beat. Levels 1-4 teach one ability each."""
+    if n in TUTORIAL_POWERS: return TUTORIAL_POWERS[n]
+    weak = max(2, round(n_tiles / 14))
+    seeker, wild = (weak + 1) // 2, weak // 2
+    bomb = 1 if n % 2 == 1 else 0
+    sweep = 1 - bomb
+    return (bomb, seeker, wild, sweep)
+
+TUTORIAL_POWERS = {1: (0, 1, 0, 0), 2: (1, 1, 0, 0), 3: (0, 1, 0, 1), 4: (0, 1, 1, 1)}
 
 def helpers(n):        # slack, shuffles, undos
     if n <= 60: return 3, 1, 2
@@ -104,7 +109,7 @@ def base_levels():
     for n in range(11, N_LEVELS + 1):
         lay = layouts[n]; i = (n - 1) % 10
         start = (0, 0, 0, 0)
-        if 21 <= n <= 120 and i in (4, 9): start = (1, 0, 0, 0)
+        if 21 <= n <= 120 and i in (4, 9): start = (0, 1, 0, 0)   # was a starting Bomb; Bomb is rare now
         if 31 <= n <= 100 and i == 6: start = (0, 1, 0, 0)
         slack, shuffles, undos = helpers(n)
         levels.append(dict(n=n, layout=lay, seed=1000 * ((n - 1) // 10 + 1) + 37 * n, slack=slack, power=powers(SIZES[lay], n),
@@ -130,6 +135,7 @@ def levels_cs(levels):
         if lv['intro']: extra.append(f'intro: "{lv["intro"]}"')
         if lv.get('frozen'): extra.append(f'frozen: {lv["frozen"]}')
         if lv.get('par3'): extra.append(f'par3: {lv["par3"]}, par2: {lv["par2"]}')
+        if lv.get('icepow'): extra.append(f'icePowers: {lv["icepow"]}')
         tail = (', ' + ', '.join(extra)) if extra else ''
         out.append(f'            L({lv["n"]}, "{lv["layout"]}", {lv["seed"]}, {lv["slack"]}, P({p[0]}, {p[1]}, {p[2]}, {p[3]}){tail}),')
     return '\n'.join(out)
@@ -149,6 +155,7 @@ LEVELS_TEMPLATE = '''namespace Mahjong
         public int Par3, Par2;                        // finish in <= Par3 moves for 3 stars, <= Par2 for 2 stars
         public int FrozenTiles;                       // iced tiles (chapter 5+)
         public int Hints = 3;
+        public int IcePowers;                         // ability-tile count of the original tuning: only used so ice stays where it was tuned
         public int Chapter => (Number - 1) / 10;
     }
 
@@ -174,11 +181,11 @@ LEVELS_TEMPLATE = '''namespace Mahjong
 
         static int[] P(int bomb, int seeker, int wild, int sweep) => new[] { bomb, seeker, wild, sweep };
 
-        static LevelConfig L(int n, string layout, int seed, int slack, int[] power, int[] start = null, int shuffles = 1, int undos = 2, string intro = null, int par3 = 0, int par2 = 0, int frozen = 0) =>
+        static LevelConfig L(int n, string layout, int seed, int slack, int[] power, int[] start = null, int shuffles = 1, int undos = 2, string intro = null, int par3 = 0, int par2 = 0, int frozen = 0, int icePowers = 0) =>
             new LevelConfig
             {
                 Number = n, LayoutId = layout, Seed = seed, MoveSlack = slack, PowerTiles = power,
-                StartCharges = start ?? P(0, 0, 0, 0), Shuffles = shuffles, Undos = undos, Intro = intro, Par3 = par3, Par2 = par2, FrozenTiles = frozen,
+                StartCharges = start ?? P(0, 0, 0, 0), Shuffles = shuffles, Undos = undos, Intro = intro, Par3 = par3, Par2 = par2, FrozenTiles = frozen, IcePowers = icePowers,
             };
 
         public static int Count => Levels.Length;

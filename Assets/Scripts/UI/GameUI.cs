@@ -782,17 +782,8 @@ namespace Mahjong
                 var cs = Label(plaque, chStars + " / " + (ch.Last - ch.First + 1) * 3, TileArt.CinzelSemi, 12, GoldLight, V(1, 0.5f), V(-76, 0), V(80, 30));
                 cs.alignment = TextAnchor.MiddleRight;
                 Img(Rect("Star", plaque, V(1, 0.5f), V(1, 0.5f), V(0.5f, 0.5f), V(-20, 0), V(16, 16)), "star_full");
+                if (chLocked) Clickable(plaque, () => game.OfferUnlockChapter(chIndex));   // tap the chapter heading to unlock it with ads
                 y -= 58;
-                if (chLocked && Ads.Enabled)
-                {
-                    var pill = Rect("UnlockChapter", scrollContent, V(0.5f, 1), V(0.5f, 1), V(0.5f, 0.5f), V(0, y - 4), V(230, 30));
-                    Img(pill, "btn_dark", Color.white, true, true);
-                    int w = GameController.ChapterAdsWatched(chIndex);
-                    var pt = Label(pill, "Unlock chapter" + (w > 0 ? "  " + w + "/" + Ads.ChapterUnlockAds : "  ·  " + Ads.ChapterUnlockAds + " ads"), TileArt.CinzelSemi, 11, GoldLight, V(0.5f, 0.5f), V(10, 1), V(220, 30));
-                    Img(Rect("AdIcon", pill, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), V(10 - pt.preferredWidth / 2f - 14, 0), V(16, 16)), "icon_ad_light");
-                    Clickable(pill, () => game.OfferUnlockChapter(chIndex));
-                    y -= 38;
-                }
                 if (unlocked >= ch.First && unlocked <= ch.Last) focusY = -y - 60;
                 for (int n = ch.First; n <= ch.Last; n++)
                 {

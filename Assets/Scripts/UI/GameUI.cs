@@ -36,7 +36,7 @@ namespace Mahjong
         {
             public RectTransform holder;
             public Image card, glow, back1, back2;
-            public GameObject countChip, boardChip;
+            public GameObject countChip, boardChip, adChip;
             public Text count, label, board;
             public float baseY;
         }
@@ -198,6 +198,10 @@ namespace Mahjong
             Img(bchip, "chip_dark", Color.white, true);
             s.board = Label(bchip, "", TileArt.InterSemi, 7, new Color(Gold.r, Gold.g, Gold.b, 0.95f), V(0.5f, 0.5f), V(0, 0.5f), V(60, 14));
             s.boardChip = bchip.gameObject;
+            var achip = Rect("AdBadge", s.holder, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), V(21, 29), V(24, 24));
+            Img(achip, "btn_round_gold", Color.white);
+            Img(Rect("Icon", achip, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), Vector2.zero, V(16, 16)), "icon_ad");
+            s.adChip = achip.gameObject;
             s.label = Label(root, GameState.AbilityNames[(int)a].ToUpperInvariant(), TileArt.CinzelSemi, 9.5f, Gold, V(0.5f, 0.5f), V(0, -44), V(70, 14));
             return s;
         }
@@ -223,6 +227,7 @@ namespace Mahjong
                 s.countChip.SetActive(n > 0);
                 s.count.text = "×" + n;
                 s.boardChip.SetActive(n == 0 && onBoard[i] > 0);
+                s.adChip.SetActive(n == 0 && Ads.Enabled);
                 s.board.text = onBoard[i] + " on board";
                 s.glow.enabled = on;
                 s.holder.anchoredPosition = new Vector2(0, s.baseY + (on ? 12 : 0));
@@ -766,7 +771,10 @@ namespace Mahjong
                 int chStars = 0;
                 for (int n = ch.First; n <= ch.Last; n++) chStars += starsOf(n);
                 total += chStars;
-                bool chOpen = ch.First <= unlocked;
+                int chIndex = System.Array.IndexOf(LevelDatabase.Chapters, ch);
+                bool chOpen = false;
+                for (int n = ch.First; n <= ch.Last && !chOpen; n++) chOpen = GameController.IsOpen(n);
+                bool chLocked = !GameController.ChapterFullyOpen(chIndex);
                 var plaque = Rect("Chapter", scrollContent, V(0.5f, 1), V(0.5f, 1), V(0.5f, 0.5f), V(0, y - 22), V(330, 42));
                 Img(plaque, "plaque", Color.white, true);
                 var name = Label(plaque, ch.Name.ToUpperInvariant(), TileArt.CinzelBold, 14, chOpen ? GoldTitle : new Color(Gold.r, Gold.g, Gold.b, 0.5f), V(0, 0.5f), V(120, 0), V(200, 30));
@@ -775,15 +783,29 @@ namespace Mahjong
                 cs.alignment = TextAnchor.MiddleRight;
                 Img(Rect("Star", plaque, V(1, 0.5f), V(1, 0.5f), V(0.5f, 0.5f), V(-20, 0), V(16, 16)), "star_full");
                 y -= 58;
+                if (chLocked && Ads.Enabled)
+                {
+                    var pill = Rect("UnlockChapter", scrollContent, V(0.5f, 1), V(0.5f, 1), V(0.5f, 0.5f), V(0, y - 4), V(230, 30));
+                    Img(pill, "btn_dark", Color.white, true, true);
+                    int w = GameController.ChapterAdsWatched(chIndex);
+                    var pt = Label(pill, "Unlock chapter" + (w > 0 ? "  " + w + "/" + Ads.ChapterUnlockAds : "  ·  " + Ads.ChapterUnlockAds + " ads"), TileArt.CinzelSemi, 11, GoldLight, V(0.5f, 0.5f), V(10, 1), V(220, 30));
+                    Img(Rect("AdIcon", pill, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), V(10 - pt.preferredWidth / 2f - 14, 0), V(16, 16)), "icon_ad_light");
+                    Clickable(pill, () => game.OfferUnlockChapter(chIndex));
+                    y -= 38;
+                }
                 if (unlocked >= ch.First && unlocked <= ch.Last) focusY = -y - 60;
                 for (int n = ch.First; n <= ch.Last; n++)
                 {
                     int idx = n - ch.First, col = idx % 4, row = idx / 4;
-                    bool open = n <= unlocked;
+                    bool open = GameController.IsOpen(n);
                     var cell = Rect("Level" + n, scrollContent, V(0.5f, 1), V(0.5f, 1), V(0.5f, 0.5f), V((col - 1.5f) * 80, y - 46 - row * 100), V(68, 84));
                     Img(cell, open ? "level_tile" : "level_tile_locked", Color.white, false, true);
-                    if (!open) continue;
                     int lv = n;
+                    if (!open)
+                    {
+                        Clickable(cell, () => game.OfferUnlockLevel(lv));
+                        continue;
+                    }
                     Clickable(cell, () => game.StartLevel(lv));
                     var num = Label(cell, n.ToString(), TileArt.CinzelBold, n >= 10 ? 22 : 26, TileInk, V(0.5f, 0.5f), V(-2, 10), V(64, 36));
                     if (n == unlocked && starsOf(n) == 0)

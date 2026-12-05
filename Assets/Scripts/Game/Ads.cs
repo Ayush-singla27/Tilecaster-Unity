@@ -22,6 +22,9 @@ namespace Mahjong
         public const int MaxContinuesPerLevel = 2;   // so a level can't be brute-forced with ads
         public const string PlacementMoves = "continue_moves";
         public const string PlacementShuffle = "stuck_shuffle";
+        public const string PlacementAbility = "ability";
+        public const string PlacementUnlock = "unlock";
+        public const int ChapterUnlockAds = 2;        // ads to open a whole chapter (a single level takes 1)
 
         public static IRewardedAdProvider Provider { get; private set; }
         public static bool Showing { get; private set; }

@@ -412,7 +412,8 @@ namespace Mahjong
             if (armed == a) { CancelArmed(); Refresh(); return; }
             if (state.Charges[(int)a] <= 0)
             {
-                ui.Toast("No " + GameState.AbilityNames[(int)a] + " yet. Clear a glowing " + GameState.AbilityNames[(int)a] + " tile to earn one.");
+                if (Ads.Enabled) { CancelArmed(); OfferAbilityAd(a); }
+                else ui.Toast("No " + GameState.AbilityNames[(int)a] + " yet. Clear a glowing " + GameState.AbilityNames[(int)a] + " tile to earn one.");
                 return;
             }
             CancelArmed();
@@ -446,7 +447,8 @@ namespace Mahjong
             lastStars = StarsFor(state.MovesUsed);
             int n = level.Number;
             if (lastStars > StarsOf(n)) PlayerPrefs.SetInt("stars_" + n, lastStars);
-            if (n + 1 > Unlocked) PlayerPrefs.SetInt("unlocked", Mathf.Min(n + 1, LevelDatabase.Count));
+            if (n == Unlocked) PlayerPrefs.SetInt("unlocked", Mathf.Min(n + 1, LevelDatabase.Count));
+            else if (n > Unlocked && n < LevelDatabase.Count) PlayerPrefs.SetInt("open_" + (n + 1), 1);   // beat an ad-unlocked level: open just the next one
             PlayerPrefs.Save();
             AudioManager.Duck(4f);
             Invoke(nameof(PlayWin), 0.25f);
@@ -496,17 +498,24 @@ namespace Mahjong
         {
             if (!state.CanRecoverFromStuck)
             {
-                if (adShuffleUsed || !Ads.Enabled) { Lose("No more matches", "No free pairs left and nothing to get you out."); return; }
+                if (!Ads.Enabled) { Lose("No more matches", "No free pairs left and nothing to get you out."); return; }
                 finished = true;
                 AudioManager.Duck(3f);
                 AudioManager.Play(Sfx.Lose, 0f);
                 System.Action show = null;
                 show = () =>
                 {
-                    ui.ShowPanel("No more matches", "No free pairs left. Watch a short ad for a free shuffle?", -1,
-                        ("@ad Free shuffle", WatchAdForShuffle, true),
-                        ("Try again", () => StartLevel(level.Number), true),
-                        ("Levels", ShowLevels, true));
+                    if (!adShuffleUsed)
+                        ui.ShowPanel("No more matches", "No free pairs left. Watch a short ad for a free shuffle, or for a Seeker to clear any tile with its twin?", -1,
+                            ("@ad Free shuffle", WatchAdForShuffle, true),
+                            ("@ad Get a Seeker", () => WatchAdForAbility(Ability.Seeker, true), true),
+                            ("Try again", () => StartLevel(level.Number), true),
+                            ("Levels", ShowLevels, true));
+                    else
+                        ui.ShowPanel("No more matches", "No free pairs left. Watch a short ad for a Seeker? It clears any tile, even a buried one, with its twin.", -1,
+                            ("@ad Get a Seeker", () => WatchAdForAbility(Ability.Seeker, true), true),
+                            ("Try again", () => StartLevel(level.Number), true),
+                            ("Levels", ShowLevels, true));
                     ui.AddPanelLink("Report a problem", () => ReportProblem(show));
                 };
                 show();
@@ -521,7 +530,7 @@ namespace Mahjong
                 ("Restart", () => StartLevel(level.Number), true));
         }
 
-        // ---------------- rewarded ads (always opt-in, only when you're out of moves or stuck) ----------------
+        // ---------------- rewarded ads (always opt-in: out of moves, stuck, abilities, unlocks) ----------------
         void OutOfMoves()
         {
             if (adContinues >= Ads.MaxContinuesPerLevel || !Ads.Enabled)
@@ -564,6 +573,34 @@ namespace Mahjong
                 state.Shuffles++;
                 Resume(null);
                 UseShuffle();
+            }, msg => ui.Toast(msg));
+        }
+
+        // ---------------- ability ads (any time, unlimited; stars unaffected) ----------------
+        static readonly string[] AbilityBlurbs =
+        {
+            "Clears the top tiles in a + shape, plus their partners.",
+            "Clears any tile, even a buried or frozen one, with its twin.",
+            "Matches any two free tiles.",
+            "Clears up to 3 free pairs at once.",
+        };
+
+        void OfferAbilityAd(Ability a)
+        {
+            string n = GameState.AbilityNames[(int)a];
+            ui.ShowPanel("Get a " + n + "?", AbilityBlurbs[(int)a] + "\nWatch a short ad to get one now.", -1,
+                ("@ad Get " + n, () => WatchAdForAbility(a, false), true),
+                ("Not now", () => ui.HidePanel(), true));
+        }
+
+        void WatchAdForAbility(Ability a, bool fromStuck)
+        {
+            Ads.ShowRewarded(Ads.PlacementAbility, () =>
+            {
+                state.Charges[(int)a]++;
+                string msg = "+1 " + GameState.AbilityNames[(int)a] + "!";
+                if (fromStuck) Resume(msg);
+                else { ui.HidePanel(); AudioManager.Play(Sfx.Earn, 0f); Refresh(); ui.Toast(msg, 1.8f); }
             }, msg => ui.Toast(msg));
         }
 
@@ -701,6 +738,55 @@ namespace Mahjong
         static int Unlocked => Mathf.Clamp(PlayerPrefs.GetInt("unlocked", 1), 1, LevelDatabase.Count);
         static int StarsOf(int n) => PlayerPrefs.GetInt("stars_" + n, 0);
 
+        /// <summary>Open by normal progress, or unlocked with an ad (single level or whole chapter).</summary>
+        public static bool IsOpen(int n) => n <= Unlocked || PlayerPrefs.GetInt("open_" + n, 0) == 1;
+        public static int ChapterAdsWatched(int ch) => PlayerPrefs.GetInt("chapter_ads_" + ch, 0);
+        public static bool ChapterFullyOpen(int ch)
+        {
+            var c = LevelDatabase.Chapters[ch];
+            for (int n = c.First; n <= c.Last; n++) if (!IsOpen(n)) return false;
+            return true;
+        }
+
+        public void OfferUnlockLevel(int n)
+        {
+            if (IsOpen(n)) { StartLevel(n); return; }
+            if (!Ads.Enabled) { ui.Toast("Clear level " + Unlocked + " to keep going."); return; }
+            ui.ShowPanel("Unlock level " + n + "?", "Watch a short ad to open level " + n + " now.", -1,
+                ("@ad Unlock level", () => Ads.ShowRewarded(Ads.PlacementUnlock, () =>
+                {
+                    PlayerPrefs.SetInt("open_" + n, 1); PlayerPrefs.Save();
+                    AudioManager.Play(Sfx.Earn, 0f);
+                    StartLevel(n);
+                    ui.Toast("Level " + n + " unlocked!", 1.8f);
+                }, msg => ui.Toast(msg)), true),
+                ("Not now", () => ui.HidePanel(), true));
+        }
+
+        public void OfferUnlockChapter(int ch)
+        {
+            if (ChapterFullyOpen(ch) || !Ads.Enabled) return;
+            var c = LevelDatabase.Chapters[ch];
+            int watched = ChapterAdsWatched(ch), need = Ads.ChapterUnlockAds;
+            string body = "Watch " + need + " short ads to open all " + (c.Last - c.First + 1) + " levels of " + c.Name + "." +
+                          (watched > 0 ? "\n" + watched + " of " + need + " watched. Progress is saved." : "");
+            ui.ShowPanel("Unlock " + c.Name + "?", body, -1,
+                ("@ad Watch ad " + (watched + 1) + " of " + need, () => Ads.ShowRewarded(Ads.PlacementUnlock, () =>
+                {
+                    int w = ChapterAdsWatched(ch) + 1;
+                    PlayerPrefs.SetInt("chapter_ads_" + ch, w);
+                    if (w >= need)
+                        for (int n = c.First; n <= c.Last; n++) PlayerPrefs.SetInt("open_" + n, 1);
+                    PlayerPrefs.Save();
+                    AudioManager.Play(Sfx.Earn, 0f);
+                    ui.HidePanel();
+                    ui.ShowLevelSelect(Unlocked, StarsOf);
+                    if (w >= need) ui.Toast(c.Name + " unlocked!", 2f);
+                    else OfferUnlockChapter(ch);
+                }, msg => ui.Toast(msg)), true),
+                ("Not now", () => ui.HidePanel(), true));
+        }
+
         public void ResetProgress()
         {
             ui.ShowPanel("Reset progress?", "All stars and unlocked levels will be cleared.", -1,
@@ -709,7 +795,8 @@ namespace Mahjong
                 {
                     PlayerPrefs.DeleteKey("unlocked");
                     PlayerPrefs.DeleteKey("tutorial_seen");
-                    for (int n = 1; n <= LevelDatabase.Count; n++) PlayerPrefs.DeleteKey("stars_" + n);
+                    for (int n = 1; n <= LevelDatabase.Count; n++) { PlayerPrefs.DeleteKey("stars_" + n); PlayerPrefs.DeleteKey("open_" + n); }
+                    for (int c = 0; c < LevelDatabase.Chapters.Length; c++) PlayerPrefs.DeleteKey("chapter_ads_" + c);
                     PlayerPrefs.Save();
                     ShowMainMenu();
                 }, true));

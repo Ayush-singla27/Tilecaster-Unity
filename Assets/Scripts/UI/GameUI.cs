@@ -611,6 +611,7 @@ namespace Mahjong
             t.horizontalOverflow = HorizontalWrapMode.Wrap;
             t.lineSpacing = 1.1f;
             PanelButton(card, "Back", true, -312, onBack);
+            if (Ads.CanLaunchTestSuite) AddPanelLink("Ad test suite (dev build)", Ads.LaunchTestSuite);
         }
 
         // ================= main menu =================

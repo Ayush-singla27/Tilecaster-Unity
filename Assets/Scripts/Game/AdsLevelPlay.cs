@@ -15,13 +15,15 @@ namespace Mahjong
         readonly string adUnitId;
         LevelPlayRewardedAd ad;
         Action<bool> pending;
-        bool rewarded, initDone, loading;
+        bool initDone, loading;
+        int showId, rewardedShowId = -1;   // a reward only counts for the ad it belongs to
         float retryDelay = 4f;
 
         public LevelPlayRewardedProvider(string appKey, string adUnitId)
         {
             this.adUnitId = adUnitId;
             ApplyPrivacy();
+            if (Debug.isDebugBuild) LevelPlay.SetMetaData("is_test_suite", "enable");   // development builds only
             LevelPlay.OnInitSuccess += OnInit;
             LevelPlay.OnInitFailed += e => { Debug.LogWarning("[Ads] LevelPlay init failed: " + e); AdsRunner.Run(RetryInit(appKey)); };
             LevelPlay.Init(appKey);
@@ -41,9 +43,14 @@ namespace Mahjong
             if (!initDone) LevelPlay.Init(appKey);
         }
 
+        /// <summary>Development builds: opens LevelPlay's on-device Test Suite (checks each ad network and shows test ads).</summary>
+        public bool CanLaunchTestSuite => Debug.isDebugBuild && initDone;
+        public void LaunchTestSuite() { if (CanLaunchTestSuite) LevelPlay.LaunchTestSuite(); }
+
         void OnInit(LevelPlayConfiguration config)
         {
             initDone = true;
+            if (Debug.isDebugBuild) LevelPlay.ValidateIntegration();   // writes an integration report to the device log
             ad = new LevelPlayRewardedAd(adUnitId);
             ad.OnAdLoaded += _ => { loading = false; retryDelay = 4f; };
             ad.OnAdLoadFailed += e =>
@@ -52,7 +59,7 @@ namespace Mahjong
                 Debug.Log("[Ads] load failed: " + e);
                 AdsRunner.Run(RetryLoad());
             };
-            ad.OnAdRewarded += (info, reward) => rewarded = true;
+            ad.OnAdRewarded += (info, reward) => rewardedShowId = showId;
             ad.OnAdClosed += _ => Finish();
             ad.OnAdDisplayFailed += (info, error) => { Debug.Log("[Ads] display failed: " + error); Finish(); };
             Load();
@@ -68,15 +75,14 @@ namespace Mahjong
         void Finish()
         {
             var cb = pending; pending = null;
-            AdsRunner.Run(Deliver(cb));
+            AdsRunner.Run(Deliver(cb, showId));
         }
 
         // The reward callback can arrive just after the close callback on some networks: wait a moment for it.
-        IEnumerator Deliver(Action<bool> cb)
+        IEnumerator Deliver(Action<bool> cb, int id)
         {
-            for (int i = 0; i < 30 && !rewarded; i++) yield return null;
-            bool r = rewarded; rewarded = false;
-            cb?.Invoke(r);
+            for (int i = 0; i < 30 && rewardedShowId != id; i++) yield return null;
+            cb?.Invoke(rewardedShowId == id);
             Load();
         }
 
@@ -91,7 +97,8 @@ namespace Mahjong
 
         public void Show(string placement, Action<bool> onDone)
         {
-            pending = onDone; rewarded = false;
+            showId++;
+            pending = onDone;
             ad.ShowAd(AdConfig.UsePlacements ? placement : null);
         }
     }

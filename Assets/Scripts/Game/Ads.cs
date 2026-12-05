@@ -29,6 +29,28 @@ namespace Mahjong
         // Privacy: Tilecaster always asks for non-personalized ads only (no interest-based targeting),
         // so there is no consent prompt or Settings toggle. See LevelPlayRewardedProvider.ApplyPrivacy.
 
+        /// <summary>Development builds on a phone: LevelPlay's Test Suite is available (button in Credits).</summary>
+        public static bool CanLaunchTestSuite
+        {
+            get
+            {
+#if MAHJONG_LEVELPLAY
+                var lp = Provider as LevelPlayRewardedProvider;
+                return lp != null && lp.CanLaunchTestSuite;
+#else
+                return false;
+#endif
+            }
+        }
+
+        public static void LaunchTestSuite()
+        {
+#if MAHJONG_LEVELPLAY
+            var lp = Provider as LevelPlayRewardedProvider;
+            if (lp != null) lp.LaunchTestSuite();
+#endif
+        }
+
         /// <summary>Starts the ad network.</summary>
         public static void Init()
         {

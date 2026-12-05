@@ -83,8 +83,8 @@ namespace Mahjong
         public const string AppKey = "YOUR_IOS_APP_KEY";
         public const string RewardedAdUnitId = "YOUR_IOS_REWARDED_AD_UNIT_ID";
 #else
-        public const string AppKey = "YOUR_ANDROID_APP_KEY";
-        public const string RewardedAdUnitId = "YOUR_ANDROID_REWARDED_AD_UNIT_ID";
+        public const string AppKey = "2a3aeab7d";                        // LevelPlay app "Tilecaster" (Android)
+        public const string RewardedAdUnitId = "pewzb5bh4l0ousui";      // ad unit "rewarded_main" (Rewarded)
 #endif
     }
 

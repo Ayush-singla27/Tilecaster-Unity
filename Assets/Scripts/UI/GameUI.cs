@@ -360,11 +360,12 @@ namespace Mahjong
             const float dur = 0.22f;
             for (float t = 0; t < dur; t += Time.unscaledDeltaTime)
             {
+                if (rt == null) yield break;   // panel was replaced mid-animation
                 float k = t / dur;
                 rt.localScale = Vector3.one * (0.86f + 0.14f * (1 - (1 - k) * (1 - k)) + 0.04f * Mathf.Sin(k * Mathf.PI));
                 yield return null;
             }
-            rt.localScale = Vector3.one;
+            if (rt != null) rt.localScale = Vector3.one;
         }
 
         float Title(RectTransform card, string title, float y)
@@ -425,15 +426,17 @@ namespace Mahjong
         {
             rt.localScale = Vector3.zero;
             for (float t = 0; t < delay; t += Time.unscaledDeltaTime) yield return null;
+            if (rt == null) yield break;   // panel closed before the star appeared
             AudioManager.Play(Sfx.Star, 0f);
             const float dur = 0.3f;
             for (float t = 0; t < dur; t += Time.unscaledDeltaTime)
             {
+                if (rt == null) yield break;
                 float k = t / dur;
                 rt.localScale = Vector3.one * (k < 0.7f ? Mathf.Lerp(0, 1.25f, k / 0.7f) : Mathf.Lerp(1.25f, 1f, (k - 0.7f) / 0.3f));
                 yield return null;
             }
-            rt.localScale = Vector3.one;
+            if (rt != null) rt.localScale = Vector3.one;
         }
 
         public void HidePanel() => panel.gameObject.SetActive(false);

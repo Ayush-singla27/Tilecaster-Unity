@@ -1,0 +1,32 @@
+# Unity generated
+Library/
+Temp/
+Logs/
+Obj/
+Build/
+Builds/
+UserSettings/
+Captures/
+MemoryCaptures/
+*.csproj
+*.sln
+*.user
+*.pidb
+*.booproj
+.vs/
+.vscode/
+.idea/
+.DS_Store
+ArtSource/levels/__pycache__/
+ArtSource/levels/Levels.cs
+
+# Signing keys and secrets: never commit
+*.keystore
+*.jks
+*.p12
+*.pem
+.env
+
+# Unity Version Control (Plastic) local workspace data
+.plastic/
+.utmp/

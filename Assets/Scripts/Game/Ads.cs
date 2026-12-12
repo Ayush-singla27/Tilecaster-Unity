@@ -102,7 +102,7 @@ namespace Mahjong
         public static bool IsConfigured => !AppKey.StartsWith("YOUR_") && !RewardedAdUnitId.StartsWith("YOUR_");
 
         /// <summary>Public web address of the privacy policy (required by Google Play). Leave the placeholder to hide the link.</summary>
-        public const string PrivacyPolicyUrl = "https://YOUR_PRIVACY_POLICY_URL";
+        public const string PrivacyPolicyUrl = "https://ayush-singla27.github.io/tilecaster/privacy/";
         public static bool HasPrivacyPolicy => !PrivacyPolicyUrl.Contains("YOUR_");
 #if UNITY_IOS
         public const string AppKey = "YOUR_IOS_APP_KEY";

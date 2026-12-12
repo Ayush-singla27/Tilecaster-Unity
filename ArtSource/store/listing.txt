@@ -1,0 +1,33 @@
+APP NAME (29/30)
+Tilecaster: Mahjong Solitaire
+
+SHORT DESCRIPTION
+Classic Mahjong Solitaire with abilities you earn. 160 levels, no timer.
+
+FULL DESCRIPTION
+Match pairs of tiles and clear the board in this classic Mahjong Solitaire puzzle, with a twist: some tiles carry abilities.
+
+Clear a power tile to earn a Bomb, Seeker, Wild or Sweep, then use it to finish the level in fewer moves and win all three stars.
+
+FOUR ABILITIES
+• Bomb: blasts the top tiles in a plus shape, along with their matching tiles
+• Seeker: clears any tile, even a buried one, together with a tile that matches it
+• Wild: pairs any two free tiles, even different ones
+• Sweep: clears up to three free pairs at once
+
+RELAXED, NOT RUSHED
+• No timer. Take as long as you like
+• Every level can be won without abilities
+• A hint always shows a safe pair
+• Undo gives the move back, and shuffles help when you're stuck
+
+160 LEVELS IN 16 CHAPTERS
+Travel from Jade Garden to Heavenly Throne. Boards grow bigger as you go, and from level 41 frozen tiles join in: they thaw when a tile touching them is cleared.
+
+HOW TO PLAY
+Tap two matching tiles to remove them. A tile can be picked when nothing is on top of it and its left or right side is open. Clear every tile to win.
+
+FREE TO PLAY
+No account and no sign-in. There are no banner ads and no pop-up ads: an ad only plays when you choose to watch one, for extra moves, a free shuffle, an extra ability, or to unlock a level early.
+
+Questions or feedback? Email gamedev.sidequest@gmail.com

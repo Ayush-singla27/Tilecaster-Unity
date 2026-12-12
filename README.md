@@ -3,7 +3,7 @@
 Portrait Mahjong Solitaire for Android with four abilities (Bomb, Seeker, Wild, Sweep), 160 handcrafted levels in chapters, star targets, and rewarded ads only (Unity LevelPlay, non-personalized).
 
 - Engine: Unity 6000.4.1f1, IL2CPP, ARM64, target API 36, min API 25
-- Package: `com.aigames.tilecaster`
+- Package: `com.bizarrestudio.tilecaster`
 - Ads: Unity LevelPlay 9.6 with ironSource Ads and Unity Ads (rewarded only)
 
 ## Layout

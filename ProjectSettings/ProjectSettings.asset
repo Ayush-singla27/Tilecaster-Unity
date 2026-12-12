@@ -12,7 +12,7 @@ PlayerSettings:
   targetDevice: 2
   useOnDemandResources: 0
   accelerometerFrequency: 60
-  companyName: AiGames
+  companyName: Bizarre Studio
   productName: Tilecaster
   defaultCursor: {fileID: 0}
   cursorHotspot: {x: 0, y: 0}
@@ -164,8 +164,8 @@ PlayerSettings:
   androidMaxAspectRatio: 2.4
   androidMinAspectRatio: 1
   applicationIdentifier:
-    Android: com.aigames.tilecaster
-    iPhone: com.aigames.tilecaster
+    Android: com.bizarrestudio.tilecaster
+    iPhone: com.bizarrestudio.tilecaster
   buildNumber:
     Standalone: 0
     VisionOS: 0

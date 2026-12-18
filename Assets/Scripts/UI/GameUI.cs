@@ -14,8 +14,8 @@ namespace Mahjong
     /// </summary>
     public class GameUI : MonoBehaviour
     {
-        static readonly Color Gold = Hex("#e2bd62"), GoldLight = Hex("#f5e3b0"), GoldTitle = Hex("#f5d06b");
-        static readonly Color Ivory = Hex("#fbf3df"), Muted = Hex("#d9cba6"), Ink = Hex("#2a1d05"), TileInk = Hex("#17181c");
+        public static readonly Color Gold = Hex("#e2bd62"), GoldLight = Hex("#f5e3b0"), GoldTitle = Hex("#f5d06b");
+        public static readonly Color Ivory = Hex("#fbf3df"), Muted = Hex("#d9cba6"), Ink = Hex("#2a1d05"), TileInk = Hex("#17181c");
         const float TrayInner = 366f;
 
         public static Color Hex(string h) { ColorUtility.TryParseHtmlString(h, out var c); return c; }
@@ -31,6 +31,7 @@ namespace Mahjong
         CanvasGroup toastGroup;
         float toastUntil;
         Rect lastSafe;
+        int lastSafeW, lastSafeH;
 
         class Slot
         {
@@ -83,17 +84,19 @@ namespace Mahjong
 
         void Update()
         {
-            if (Screen.safeArea != lastSafe) ApplySafeArea();
+            if (Screen.safeArea != lastSafe || Screen.width != lastSafeW || Screen.height != lastSafeH) ApplySafeArea();
             if (toastGroup != null) toastGroup.alpha = Mathf.Clamp01((toastUntil - Time.unscaledTime) / 0.3f);
         }
 
         void ApplySafeArea()
         {
-            lastSafe = Screen.safeArea;
+            lastSafe = Screen.safeArea; lastSafeW = Screen.width; lastSafeH = Screen.height;
             if (Screen.width <= 0 || Screen.height <= 0) return;
-            // Clamp: in the Editor, Screen.safeArea can disagree with the Game view size and push the HUD off-screen.
-            safe.anchorMin = new Vector2(Mathf.Clamp01(lastSafe.xMin / Screen.width), Mathf.Clamp01(lastSafe.yMin / Screen.height));
-            safe.anchorMax = new Vector2(Mathf.Clamp01(lastSafe.xMax / Screen.width), Mathf.Clamp01(lastSafe.yMax / Screen.height));
+            Rect sa = Screen.safeArea;
+            // In the Editor, Screen.safeArea can disagree with the Game view size: ignore one that doesn't fit the screen.
+            if (sa.xMax > Screen.width + 1 || sa.yMax > Screen.height + 1 || sa.width <= 0 || sa.height <= 0) sa = new Rect(0, 0, Screen.width, Screen.height);
+            safe.anchorMin = new Vector2(sa.xMin / Screen.width, sa.yMin / Screen.height);
+            safe.anchorMax = new Vector2(sa.xMax / Screen.width, sa.yMax / Screen.height);
         }
 
         // ================= HUD =================
@@ -670,6 +673,13 @@ namespace Mahjong
             Img(logo, "logo_tilecaster");
             Label(mainMenu, Spaced("MAHJONG SOLITAIRE"), TileArt.CinzelSemi, 12, GoldLight, V(0.5f, 1), V(0, -306), V(390, 20));
 
+            // roguelike run (experiment)
+            var run = Rect("Run", mainMenu, V(0.5f, 0), V(0.5f, 0), V(0.5f, 0.5f), V(0, 470), V(270, 52));
+            Img(run, "btn_dark", Color.white, true, true);
+            Label(run, "ROGUE RUN", TileArt.CinzelBold, 17, GoldTitle, V(0.5f, 0.5f), V(-18, 1), V(200, 50));
+            Label(run, "BETA", TileArt.InterBold, 10, Muted, V(0.5f, 0.5f), V(84, 1), V(50, 20));
+            Clickable(run, () => game.StartRun());
+
             // journey card: chapter, progress and the big play button
             var card = Rect("Journey", mainMenu, V(0.5f, 0), V(0.5f, 0), V(0.5f, 0.5f), V(0, 330), V(330, 192));
             Img(card, "menu_card", Color.white, true);
@@ -830,11 +840,11 @@ namespace Mahjong
         public void HideLevelSelect() => levelSelect.gameObject.SetActive(false);
 
         // ================= helpers =================
-        static Vector2 V(float x, float y) => new Vector2(x, y);
+        public static Vector2 V(float x, float y) => new Vector2(x, y);
 
-        static string Spaced(string s) => string.Join(" ", s.ToCharArray());
+        public static string Spaced(string s) => string.Join(" ", s.ToCharArray());
 
-        static RectTransform Stretch(string name, Transform parent)
+        public static RectTransform Stretch(string name, Transform parent)
         {
             var rt = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
             rt.SetParent(parent, false);
@@ -843,7 +853,7 @@ namespace Mahjong
             return rt;
         }
 
-        static RectTransform Rect(string name, Transform parent, Vector2 aMin, Vector2 aMax, Vector2 pivot, Vector2 pos, Vector2 size)
+        public static RectTransform Rect(string name, Transform parent, Vector2 aMin, Vector2 aMax, Vector2 pivot, Vector2 pos, Vector2 size)
         {
             var rt = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
             rt.SetParent(parent, false);
@@ -852,7 +862,7 @@ namespace Mahjong
             return rt;
         }
 
-        static Image Img(RectTransform rt, string sprite, Color? color = null, bool sliced = false, bool raycast = false)
+        public static Image Img(RectTransform rt, string sprite, Color? color = null, bool sliced = false, bool raycast = false)
         {
             var img = rt.gameObject.AddComponent<Image>();
             img.sprite = TileArt.UI(sprite);
@@ -862,7 +872,7 @@ namespace Mahjong
             return img;
         }
 
-        static void Clickable(RectTransform rt, Action onClick)
+        public static void Clickable(RectTransform rt, Action onClick)
         {
             // A button only receives taps if its own graphic is a raycast target.
             var graphic = rt.gameObject.GetComponent<Graphic>();
@@ -878,7 +888,7 @@ namespace Mahjong
             b.onClick.AddListener(() => { AudioManager.Play(Sfx.Button, 0f); onClick(); });
         }
 
-        static Text Label(Transform parent, string text, Font font, float size, Color color, Vector2 anchor, Vector2 pos, Vector2 box)
+        public static Text Label(Transform parent, string text, Font font, float size, Color color, Vector2 anchor, Vector2 pos, Vector2 box)
         {
             var rt = new GameObject("Text", typeof(RectTransform)).GetComponent<RectTransform>();
             rt.SetParent(parent, false);

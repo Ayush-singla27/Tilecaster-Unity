@@ -76,8 +76,18 @@ namespace Mahjong
 
         public void ShowMainMenu()
         {
+            RunController.StopIfRunning();
             EnterMenus();
             ui.ShowMainMenu(ContinueLevel, AllCleared, TotalStars, LevelDatabase.Count * 3);
+        }
+
+        /// <summary>Roguelike run (experiment branch): tray-and-pairs mode with charms. Classic flow untouched.</summary>
+        public void StartRun()
+        {
+            EnterMenus();
+            ui.HideMenus();
+            AudioManager.Music(AudioManager.Track.Game);
+            RunController.Begin(this, cam);
         }
 
         public void ShowLevels()
@@ -244,7 +254,7 @@ namespace Mahjong
             FitBackground();
         }
 
-        void FitBackground()
+        public void FitBackground()
         {
             if (background.sprite == null) return;
             float h = cam.orthographicSize * 2f, w = h * cam.aspect;

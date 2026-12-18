@@ -41,6 +41,21 @@ namespace Mahjong
         RunState run;
         bool active, busy, dealing;
         readonly List<int> shown = new List<int>();   // tray as currently drawn (catches up with run.Tray after animations)
+        readonly List<Enh> shownEnh = new List<Enh>();
+        readonly List<Image> slotEnh = new List<Image>();
+        readonly List<RectTransform> talismanButtons = new List<RectTransform>();
+        RectTransform talismanBar;
+        int armedTalisman = -1;
+        static readonly Color[] EnhTints = { Color.clear, new Color(0.22f, 0.85f, 0.55f, 0.38f), new Color(1f, 0.42f, 0.2f, 0.38f), new Color(1f, 0.82f, 0.25f, 0.45f) };
+        static readonly Color TalismanCol = GameUI.Hex("#c48bff");
+        static readonly string[] TalismanGlyphs = { "BOOM", "SEEK", "EMBER", "JADE", "GOLD" };
+        static readonly string[] TalismanFlavors =
+        {
+            "Loud. Effective. Slightly illegal.", "Finds what's buried. Even secrets.", "Paint it hot.",
+            "Press firmly. Wait for green.", "Shiny. Very shiny.",
+        };
+        static readonly string[] LinesTalisman = { "Ooh, magic.", "Use it wisely. Or loudly.", "Now we're playing!" };
+        static readonly string[] LinesBoom = { "BOOM! Cleaned that right up.", "Subtle as always." };
         float shownScore;
         readonly HashSet<Meld> meldsSeen = new HashSet<Meld>();
         bool warnedLastSlot;
@@ -119,7 +134,7 @@ namespace Mahjong
             meldsSeen.Clear();
             StartRound(1);
             Say(Any(LinesRunStart), 4f, true);
-            if (PlayerPrefs.GetInt("run_rules_seen3", 0) == 0) { PlayerPrefs.SetInt("run_rules_seen3", 1); PlayerPrefs.Save(); ShowRules(); }
+            if (PlayerPrefs.GetInt("run_rules_seen4", 0) == 0) { PlayerPrefs.SetInt("run_rules_seen4", 1); PlayerPrefs.Save(); ShowRules(); }
         }
 
         void StartRound(int round)
@@ -130,11 +145,13 @@ namespace Mahjong
             busy = false;
             warnedLastSlot = false;
             run.StartRound(round);
-            shown.Clear();
+            shown.Clear(); shownEnh.Clear();
+            armedTalisman = -1;
             shownScore = 0;
             BuildSlots();
             BuildJokers();
             BuildBoard();
+            RefreshTalismans();
             UpdateHud();
             SetReadout(0, 0);
             comboText.text = "";
@@ -207,7 +224,10 @@ namespace Mahjong
                 if (!b.Present[i]) continue;
                 bool free = b.IsPickable(i);
                 Color? glow = free && CompletesMeld(b.Kinds[i]) ? MeldHint : (Color?)null;
-                views[i].SetLook(free ? Color.white : Blocked, glow, null, -1, false);
+                Enh e = run.BoardEnh.Length > i ? run.BoardEnh[i] : Enh.None;
+                Color? tint = e != Enh.None ? EnhTints[(int)e] : (Color?)null;
+                bool seeking = armedTalisman >= 0 && armedTalisman < run.Talismans.Count && run.Talismans[armedTalisman] == Talisman.Seeker;
+                views[i].SetLook(free || seeking ? Color.white : Blocked, seeking && !free ? new Color(0.77f, 0.55f, 1f, 0.7f) : glow, tint, -1, false);
             }
         }
 
@@ -296,9 +316,11 @@ namespace Mahjong
         public void TapTile(int i)
         {
             if (!active || busy || dealing || i < 0) return;
-            if (!run.Board.IsPickable(i)) { views[i].Shake(); AudioManager.Play(Sfx.Blocked); return; }
-            var r = run.Pick(i);
+            bool seeking = armedTalisman >= 0 && armedTalisman < run.Talismans.Count && run.Talismans[armedTalisman] == Talisman.Seeker;
+            if (!seeking && !run.Board.IsPickable(i)) { views[i].Shake(); AudioManager.Play(Sfx.Blocked); return; }
+            var r = run.Pick(i, seeking ? armedTalisman : -1);
             if (!r.Ok) return;
+            if (seeking) { armedTalisman = -1; RefreshTalismans(); AudioManager.Play(Sfx.Seeker, 0f); }
             AudioManager.Play(Sfx.Tap, 0.04f);
             StartCoroutine(Resolve(i, r));
         }
@@ -333,9 +355,11 @@ namespace Mahjong
 
             if (!r.Matched)
             {
-                shown.Add(r.Kind);
+                shown.Add(r.Kind); shownEnh.Add(r.Enh);
                 DrawTray();
                 RefreshLooks();
+                if (r.GoldEarned > 0) GoldPop(r.GoldEarned);
+                if (r.RhythmSaved) Toast("Steady Rhythm: your Chain survives!", 2f);
                 StartCoroutine(Bump(slotTiles[shown.Count - 1].rectTransform, 1.12f));
                 if (r.TrayFull || r.BoardOut) { yield return new WaitForSeconds(0.4f); RunOver(r.TrayFull); yield break; }
                 if (shown.Count == slotFrames.Count - 1 && !warnedLastSlot) { warnedLastSlot = true; Say(Any(LinesLastSlot), 2.5f, true); }
@@ -353,9 +377,12 @@ namespace Mahjong
             foreach (int s in r.Consumed) pops.Add(StartCoroutine(Pop(slotTiles[s].rectTransform)));
             yield return CountReadout(r.Steps[0].Chips, r.Steps[0].Mult);
             foreach (var p in pops) yield return p;
-            for (int i = r.Consumed.Count - 1; i >= 0; i--) shown.RemoveAt(r.Consumed[i]);
-            DrawTray();
+            for (int i = r.Consumed.Count - 1; i >= 0; i--) { shown.RemoveAt(r.Consumed[i]); shownEnh.RemoveAt(r.Consumed[i]); }
+            if (r.CapacityChanged) BuildSlots(); else DrawTray();
             RefreshLooks();
+            foreach (int t in r.Enchanted) views[t].Pop();
+            if (r.GoldEarned > 0) GoldPop(r.GoldEarned);
+            if (r.Notes.Count > 0) Toast(string.Join("  ·  ", r.Notes.ToArray()), 2.6f);
             // then every modifier fires in order (Guardian, Pure, Jokers left to right, Chain, Echo), Balatro-style
             for (int i = 1; i < r.Steps.Count; i++)
             {
@@ -595,7 +622,9 @@ namespace Mahjong
             sb.Append("\n<color=#f5d06b><b>BONUSES</b></color>\n");
             sb.Append("+ tile values to Chips (Winds 10, Dragons 15)\n+1 Mult per tile left waiting in the tray\n");
             sb.Append("<b>Pure</b>: meld + other waiting tiles all one suit = x2 Mult\n<b>Chain</b>: melds back-to-back = x2, x3...\n\n");
-            sb.Append("<color=#f5d06b><b>JOKERS</b></color>\nBought in Zhong's Tea House after each hand. They fire <b>left to right</b>: put +Mult Jokers before xMult ones. Some grow over the run, some bend the rules. Sell for half price.\n\n");
+            sb.Append("<color=#f5d06b><b>JOKERS</b></color>\nBought in Zhong's Tea House. They fire <b>left to right</b>: +Mult before xMult. Tags (HOARD, CHAIN, PURE, HONOR, ENCHANT, TALISMAN, GOLD...) show which ones combo.\n\n");
+            sb.Append("<color=#f5d06b><b>ENCHANTED TILES</b></color>\n<color=#5fe0a0>Jade</color> +25 Chips  ·  <color=#ff8a5b>Ember</color> +3 Mult  ·  <color=#ffd24a>Gold</color> +$1, when they score in a meld.\n\n");
+            sb.Append("<color=#f5d06b><b>TALISMANS</b></color> (2 slots, one use)\nFirecracker, Seeker, Ember Brush, Jade Seal, Golden Touch. Tap one under the tray.\n\n");
             sb.Append("Gold glow = that tile completes a meld. Beat the target to earn gold ($1 interest per $5 held). Each Wind's third hand is a <b>Guardian</b> with a nasty rule. Beat North to win.");
             rulesBody.text = sb.ToString();
             rulesPanel.gameObject.SetActive(true);
@@ -645,8 +674,15 @@ namespace Mahjong
             for (int i = 0; i < run.Shop.Count; i++)
             {
                 var item = run.Shop[i];
-                string tag, glyph, name, desc, flavor; Color tagCol;
-                if (item.IsScroll)
+                string tag, glyph, name, desc, flavor, tags = ""; Color tagCol;
+                if (item.IsTalisman)
+                {
+                    int t = (int)item.Talisman;
+                    tag = "TALISMAN"; tagCol = TalismanCol; glyph = TalismanGlyphs[t];
+                    name = RunState.TalismanNames[t]; desc = RunState.TalismanDescs[t]; flavor = TalismanFlavors[t];
+                    tags = "ONE USE";
+                }
+                else if (item.IsScroll)
                 {
                     int m = (int)item.Meld, lv = run.MeldLevel[m] + 1;
                     tag = "SCROLL"; tagCol = StepChips; glyph = "LV" + lv;
@@ -658,17 +694,19 @@ namespace Mahjong
                 {
                     var def = RunState.Def(item.Joker);
                     tag = def.Rarity.ToString().ToUpperInvariant() + " JOKER"; tagCol = RarityColors[(int)def.Rarity];
-                    glyph = JokerGlyph(item.Joker); name = def.Name; desc = def.Desc; flavor = def.Flavor;
+                    glyph = JokerGlyph(item.Joker); name = def.Name; desc = def.Desc; flavor = def.Flavor; tags = def.Tags;
                 }
                 var pos = GameUI.V(ix0 + i * 122f, 0);
                 var card = GameUI.Rect("Item", shopItems, GameUI.V(0.5f, 0.5f), GameUI.V(0.5f, 0.5f), GameUI.V(0.5f, 0.5f), pos, GameUI.V(116, 196));
-                var bg = GameUI.Img(card, "menu_card", item.IsScroll ? new Color(0.75f, 0.9f, 1f) : Color.white, true, true);
+                var bg = GameUI.Img(card, "menu_card", item.IsScroll ? new Color(0.75f, 0.9f, 1f) : item.IsTalisman ? new Color(0.9f, 0.8f, 1f) : Color.white, true, true);
                 if (item.Sold) bg.color = new Color(1, 1, 1, 0.35f);
                 GameUI.Label(card, tag, TileArt.InterBold, 8.5f, tagCol, GameUI.V(0.5f, 1), GameUI.V(0, -15), GameUI.V(108, 14));
-                GameUI.Label(card, glyph, TileArt.CinzelBold, 28, item.IsScroll ? StepChips : tagCol, GameUI.V(0.5f, 1), GameUI.V(0, -42), GameUI.V(104, 38));
-                var nt = GameUI.Label(card, name, TileArt.CinzelBold, 12.5f, GameUI.Ivory, GameUI.V(0.5f, 1), GameUI.V(0, -80), GameUI.V(104, 34));
+                if (tags.Length > 0) GameUI.Label(card, tags, TileArt.InterBold, 7.5f, TagColor(tags), GameUI.V(0.5f, 1), GameUI.V(0, -27), GameUI.V(108, 12));
+                var gl = GameUI.Label(card, glyph, TileArt.CinzelBold, 26, item.IsScroll ? StepChips : tagCol, GameUI.V(0.5f, 1), GameUI.V(0, -50), GameUI.V(104, 34));
+                gl.resizeTextForBestFit = true; gl.resizeTextMinSize = 12; gl.resizeTextMaxSize = 26;
+                var nt = GameUI.Label(card, name, TileArt.CinzelBold, 12.5f, GameUI.Ivory, GameUI.V(0.5f, 1), GameUI.V(0, -84), GameUI.V(104, 30));
                 nt.horizontalOverflow = HorizontalWrapMode.Wrap;
-                var dt = GameUI.Label(card, desc, TileArt.InterSemi, 10.5f, GameUI.Ivory, GameUI.V(0.5f, 1), GameUI.V(0, -120), GameUI.V(100, 44));
+                var dt = GameUI.Label(card, desc, TileArt.InterSemi, 10.5f, GameUI.Ivory, GameUI.V(0.5f, 1), GameUI.V(0, -122), GameUI.V(100, 44));
                 dt.horizontalOverflow = HorizontalWrapMode.Wrap;
                 var ft = GameUI.Label(card, flavor, TileArt.InterSemi, 9.5f, GameUI.Muted, GameUI.V(0.5f, 1), GameUI.V(0, -164), GameUI.V(100, 40));
                 ft.horizontalOverflow = HorizontalWrapMode.Wrap; ft.fontStyle = FontStyle.Italic;
@@ -685,12 +723,13 @@ namespace Mahjong
 
         void BuyItem(int i)
         {
-            bool scroll = run.Shop[i].IsScroll;
+            bool scroll = run.Shop[i].IsScroll, tal = run.Shop[i].IsTalisman;
             string err = run.Buy(i);
             if (err != null) { Toast(err, 2f); AudioManager.Play(Sfx.Blocked); if (err.StartsWith("Not enough")) Say(Any(LinesBroke), 2.4f, true); return; }
             AudioManager.Play(Sfx.Earn, 0f);
-            Say(Any(scroll ? LinesScroll : LinesBuy), 2.4f, true);
+            Say(Any(scroll ? LinesScroll : tal ? LinesTalisman : LinesBuy), 2.4f, true);
             BuildJokers();
+            RefreshTalismans();
             RefreshShop();
         }
 
@@ -727,6 +766,95 @@ namespace Mahjong
             StartRound(run.Round + 1);
         }
 
+        static Color TagColor(string tags)
+        {
+            if (tags.StartsWith("HOARD")) return GameUI.Hex("#ffb35c");
+            if (tags.StartsWith("CHAIN")) return GameUI.Hex("#ff8a6b");
+            if (tags.StartsWith("PURE")) return GameUI.Hex("#8fc8ff");
+            if (tags.StartsWith("HONOR")) return GameUI.Hex("#ff6b6b");
+            if (tags.StartsWith("ENCHANT")) return GameUI.Hex("#5fe0a0");
+            if (tags.StartsWith("TALISMAN") || tags.StartsWith("ONE USE")) return GameUI.Hex("#c48bff");
+            if (tags.StartsWith("GOLD")) return GameUI.Hex("#ffd24a");
+            if (tags.StartsWith("PAIR") || tags.StartsWith("CHOW")) return GameUI.Hex("#fbf3df");
+            return GameUI.Hex("#d9cba6");
+        }
+
+        void GoldPop(int amount)
+        {
+            Vector2 at = ToFly(RectTransformUtility.WorldToScreenPoint(null, goldText.rectTransform.position)) + Vector2.down * 26f;
+            StartCoroutine(FloatText("+$" + amount, at, GameUI.Hex("#ffd24a"), 18));
+            AudioManager.Play(Sfx.Earn, 0.05f);
+        }
+
+        // ---------------- talismans ----------------
+        void RefreshTalismans()
+        {
+            if (talismanBar == null) return;
+            for (int i = 0; i < talismanButtons.Count; i++)
+            {
+                var b = talismanButtons[i];
+                bool has = i < run.Talismans.Count;
+                var img = b.GetComponent<Image>();
+                img.color = !has ? new Color(1, 1, 1, 0.35f) : i == armedTalisman ? GameUI.GoldTitle : Color.white;
+                var label = b.Find("Label").GetComponent<Text>();
+                label.text = has ? RunState.TalismanNames[(int)run.Talismans[i]].ToUpperInvariant() : "EMPTY TALISMAN SLOT";
+                label.color = has ? (i == armedTalisman ? GameUI.Ink : TalismanCol) : GameUI.Muted;
+            }
+        }
+
+        void OnTalisman(int i)
+        {
+            if (!active || busy || dealing || i >= run.Talismans.Count) { if (i >= run.Talismans.Count) Toast("Buy Talismans in Zhong's Tea House", 2f); return; }
+            if (armedTalisman == i) { armedTalisman = -1; RefreshTalismans(); RefreshLooks(); Toast("Cancelled", 1f); return; }
+            var t = run.Talismans[i];
+            if (t == Talisman.Seeker || t == Talisman.Firecracker)
+            {
+                armedTalisman = i;
+                RefreshTalismans(); RefreshLooks();
+                AudioManager.Play(Sfx.Arm, 0f);
+                Toast(t == Talisman.Seeker ? "Seeker: tap ANY tile on the board, even a buried one" : "Firecracker: tap a tile in your tray to blow it up", 4f);
+                return;
+            }
+            var changed = new List<int>();
+            string err = run.UseTalisman(i, -1, changed, out int gold);
+            if (err != null) { Toast(err, 2f); AudioManager.Play(Sfx.Blocked); return; }
+            AfterTalisman(t, changed, gold);
+        }
+
+        void OnSlotTapped(int slot)
+        {
+            if (armedTalisman < 0 || armedTalisman >= run.Talismans.Count || run.Talismans[armedTalisman] != Talisman.Firecracker || busy) return;
+            if (slot >= shown.Count) return;
+            var changed = new List<int>();
+            int idx = armedTalisman;
+            string err = run.UseTalisman(idx, slot, changed, out int gold);
+            if (err != null) { Toast(err, 2f); return; }
+            Vector2 at = ToFly(RectTransformUtility.WorldToScreenPoint(null, slotFrames[slot].position));
+            StartCoroutine(Callout("BOOM!", at + Vector2.up * 30f, GameUI.Hex("#ff8a6b"), 30, 0.4f, false));
+            StartCoroutine(Shake(0.2f));
+            AfterTalisman(Talisman.Firecracker, changed, gold);
+        }
+
+        void AfterTalisman(Talisman t, List<int> changed, int gold)
+        {
+            armedTalisman = -1;
+            shown.Clear(); shown.AddRange(run.Tray);
+            shownEnh.Clear(); shownEnh.AddRange(run.TrayEnh);
+            DrawTray();
+            RefreshLooks();
+            foreach (int c in changed) views[c].Pop();
+            RefreshTalismans();
+            BuildJokers();   // Firework Show / Midas values change
+            if (gold > 0) GoldPop(gold);
+            switch (t)
+            {
+                case Talisman.Firecracker: AudioManager.Play(Sfx.Bomb, 0f); Say(Any(LinesBoom), 2f, true); break;
+                case Talisman.EmberBrush: AudioManager.Play(Sfx.Wild, 0f); Say("Ember everywhere. Hot hot hot.", 2f, true); break;
+                case Talisman.JadeSeal: AudioManager.Play(Sfx.Sweep, 0f); Say("Jade! Polished and ready.", 2f, true); break;
+                case Talisman.GoldenTouch: AudioManager.Play(Sfx.Earn, 0f); Say("Gold tiles! Score them, get paid.", 2f, true); break;
+            }
+        }
+
         string JokerBlurb(Joker j)
         {
             string v = run.JokerValue(j);
@@ -742,7 +870,7 @@ namespace Mahjong
                 case JokerId.TenThousand: return "+20";
                 case JokerId.TwinPines: return "+30";
                 case JokerId.LuckySevens: return "77";
-                case JokerId.Abacus: return "+6";
+                case JokerId.Abacus: return "+4";
                 case JokerId.GoldenToad: return "$3";
                 case JokerId.Lantern: return "+1";
                 case JokerId.Gambler: return "+1";
@@ -759,6 +887,20 @@ namespace Mahjong
                 case JokerId.PuristsBrush: return "x1.5";
                 case JokerId.MixedBlessing: return "MIX";
                 case JokerId.EchoChamber: return "x2!";
+                case JokerId.Packrat: return "+8";
+                case JokerId.Drummer: return "+M";
+                case JokerId.SteadyRhythm: return "~";
+                case JokerId.Jeweler: return "+2";
+                case JokerId.Firekeeper: return "x1.5";
+                case JokerId.Alchemist: return "ALC";
+                case JokerId.Midas: return "$M";
+                case JokerId.Prospector: return "$2";
+                case JokerId.FireworkShow: return "+3";
+                case JokerId.Recycler: return "$2";
+                case JokerId.FengShui: return "+1";
+                case JokerId.InkStone: return "LV+";
+                case JokerId.LuckyCat: return "$1";
+                case JokerId.AncestralShrine: return "+15";
                 default: return "x1.5";
             }
         }
@@ -834,7 +976,17 @@ namespace Mahjong
             trayPanel = GameUI.Rect("Tray", safe, V(0.5f, 0), V(0.5f, 0), V(0.5f, 0.5f), V(0, 150), V(370, 104));
             GameUI.Img(trayPanel, "hud_panel", Color.white, true);
             slotRow = GameUI.Rect("Slots", trayPanel, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), Vector2.zero, V(350, 90));
-            trayHint = GameUI.Label(safe, "", TileArt.InterSemi, 11, GameUI.Muted, V(0.5f, 0), V(0, 84), V(360, 18));
+            trayHint = GameUI.Label(safe, "", TileArt.InterSemi, 11, GameUI.Muted, V(0.5f, 0), V(0, 86), V(360, 18));
+            talismanBar = GameUI.Rect("Talismans", safe, V(0.5f, 0), V(0.5f, 0), V(0.5f, 0.5f), V(0, 52), V(360, 38));
+            for (int i = 0; i < RunState.MaxTalismans; i++)
+            {
+                var b = GameUI.Rect("Talisman" + i, talismanBar, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), V(i == 0 ? -90 : 90, 0), V(172, 36));
+                GameUI.Img(b, "btn_dark", Color.white, true, true);
+                var l = GameUI.Label(b, "", TileArt.CinzelBold, 12, TalismanCol, V(0.5f, 0.5f), V(0, 1), V(166, 32));
+                l.name = "Label";
+                int k = i; GameUI.Clickable(b, () => OnTalisman(k));
+                talismanButtons.Add(b);
+            }
 
             // fly layer, Zhong, toast on top
             flyLayer = GameUI.Stretch("Fly", safe);
@@ -914,7 +1066,7 @@ namespace Mahjong
         void BuildSlots()
         {
             foreach (Transform c in slotRow) Destroy(c.gameObject);
-            slotFrames.Clear(); slotTiles.Clear();
+            slotFrames.Clear(); slotTiles.Clear(); slotEnh.Clear();
             int n = run.Capacity;
             const float gap = 6f;
             float w = Mathf.Min(58f, (350f - (n - 1) * gap) / n), h = w * 70f / 54f;
@@ -925,7 +1077,10 @@ namespace Mahjong
                 var bg = f.gameObject.AddComponent<Image>(); bg.color = SlotIdle; bg.raycastTarget = false;
                 var tile = GameUI.Rect("Tile", f, GameUI.V(0.5f, 0.5f), GameUI.V(0.5f, 0.5f), GameUI.V(0.5f, 0.5f), Vector2.zero, GameUI.V(w * 0.96f, h * 0.96f));
                 var img = tile.gameObject.AddComponent<Image>(); img.preserveAspect = true; img.raycastTarget = false; img.enabled = false;
-                slotFrames.Add(f); slotTiles.Add(img);
+                var enh = GameUI.Rect("Enh", f, GameUI.V(0.5f, 0.5f), GameUI.V(0.5f, 0.5f), GameUI.V(0.5f, 0.5f), Vector2.zero, GameUI.V(w * 0.96f, h * 0.96f));
+                var eimg = enh.gameObject.AddComponent<Image>(); eimg.sprite = TileArt.TileTint; eimg.preserveAspect = true; eimg.raycastTarget = false; eimg.enabled = false;
+                int k = i; GameUI.Clickable(f, () => OnSlotTapped(k));
+                slotFrames.Add(f); slotTiles.Add(img); slotEnh.Add(eimg);
             }
             DrawTray();
         }
@@ -941,6 +1096,9 @@ namespace Mahjong
                 img.color = Color.white;
                 img.enabled = i < shown.Count;
                 if (img.enabled) img.sprite = TileArt.Face(shown[i]);
+                Enh e = i < shownEnh.Count ? shownEnh[i] : Enh.None;
+                slotEnh[i].enabled = img.enabled && e != Enh.None;
+                if (slotEnh[i].enabled) slotEnh[i].color = EnhTints[(int)e];
             }
             int free = n - shown.Count;
             trayHint.text = free <= 1 ? "Last slot! Only pick a glowing tile." : free + " free slots  ·  glowing tiles complete a meld";

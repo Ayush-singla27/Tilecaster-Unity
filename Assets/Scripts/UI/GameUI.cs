@@ -91,8 +91,9 @@ namespace Mahjong
         {
             lastSafe = Screen.safeArea;
             if (Screen.width <= 0 || Screen.height <= 0) return;
-            safe.anchorMin = new Vector2(lastSafe.xMin / Screen.width, lastSafe.yMin / Screen.height);
-            safe.anchorMax = new Vector2(lastSafe.xMax / Screen.width, lastSafe.yMax / Screen.height);
+            // Clamp: in the Editor, Screen.safeArea can disagree with the Game view size and push the HUD off-screen.
+            safe.anchorMin = new Vector2(Mathf.Clamp01(lastSafe.xMin / Screen.width), Mathf.Clamp01(lastSafe.yMin / Screen.height));
+            safe.anchorMax = new Vector2(Mathf.Clamp01(lastSafe.xMax / Screen.width), Mathf.Clamp01(lastSafe.yMax / Screen.height));
         }
 
         // ================= HUD =================
@@ -113,7 +114,8 @@ namespace Mahjong
             levelText = Label(top, "L E V E L  1", TileArt.CinzelSemi, 11, Gold, V(0.5f, 1), V(0, -17), V(220, 16));
             movesText = Label(top, "", TileArt.CinzelBold, 28, Ivory, V(0.5f, 0.5f), V(0, 1), V(240, 36));
             var track = Rect("Track", top, V(0.5f, 0), V(0.5f, 0), V(0.5f, 0.5f), V(0, 13), V(150, 5));
-            scoreText = Label(hud, "", TileArt.CinzelBold, 18, Gold, V(0, 1), V(96, -72), V(180, 24));
+            scoreText = Label(hud, "", TileArt.CinzelBold, 24, Gold, V(0.5f, 1), V(0, -168), V(300, 34));
+            scoreText.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.6f);
             Img(track, "bar_track", Color.white, true);
             var fill = Rect("Fill", track, V(0, 0), V(0, 1), V(0, 0.5f), Vector2.zero, V(60, 0));
             barFill = Img(fill, "bar_fill", Color.white, true);

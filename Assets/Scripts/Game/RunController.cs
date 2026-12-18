@@ -20,6 +20,8 @@ namespace Mahjong
         static readonly Color MeldHint = new Color(1f, 0.84f, 0.42f, 0.6f);
         static readonly Color ChipsBlue = GameUI.Hex("#2f7fd8"), MultRed = GameUI.Hex("#d8453a"), GuardianRed = GameUI.Hex("#7a1f1a");
         static readonly Color SlotIdle = new Color(1f, 1f, 1f, 0.07f), SlotDanger = new Color(1f, 0.3f, 0.25f, 0.28f);
+        static readonly Color StepChips = GameUI.Hex("#8fc8ff"), StepMult = GameUI.Hex("#ff8a6b");
+        static readonly Color[] RarityColors = { GameUI.Hex("#c9b98a"), GameUI.Hex("#5fd3b8"), GameUI.Hex("#c48bff") };
         static readonly Color[] MeldColors = { GameUI.Hex("#fbf3df"), GameUI.Hex("#8fc8ff"), GameUI.Hex("#7fe3d0"), GameUI.Hex("#ff8a6b") };
 
         static RunController instance;
@@ -45,8 +47,8 @@ namespace Mahjong
 
         // UI
         Canvas canvas;
-        RectTransform safe, flyLayer, trayPanel, slotRow, charmRow, pickPanel, pickCards, toast, guardianPill, host, hostBubble, rulesPanel;
-        Text roundText, scoreText, chipsText, multText, comboText, toastText, trayHint, pickTitle, pickNote, guardianText, hostText, rulesBody;
+        RectTransform safe, flyLayer, trayPanel, slotRow, jokerRow, readout, pickPanel, shopJokers, shopItems, shopActions, toast, guardianPill, host, hostBubble, rulesPanel;
+        Text roundText, scoreText, goldText, chipsText, multText, comboText, toastText, trayHint, pickTitle, shopPayout, shopGold, shopSellText, rerollText, guardianText, hostText, rulesBody;
         Image barFill, hostAvatar;
         CanvasGroup toastGroup, hostGroup;
         float toastUntil, hostUntil, lastSay = -10f;
@@ -54,7 +56,9 @@ namespace Mahjong
         int lastSafeW, lastSafeH;
         readonly List<RectTransform> slotFrames = new List<RectTransform>();
         readonly List<Image> slotTiles = new List<Image>();
-        readonly Dictionary<string, RectTransform> charmViews = new Dictionary<string, RectTransform>();
+        readonly List<RectTransform> jokerViews = new List<RectTransform>();
+        List<(string label, int amount)> lastPayout;
+        int shopSelected = -1;
 
         // ---------------- Zhong's lines ----------------
         static readonly string[] LinesRunStart =
@@ -71,11 +75,14 @@ namespace Mahjong
         static readonly string[] LinesCourt = { "DRAGONS! My family! I'm weeping.", "The Dragon Court assembles. Bow." };
         static readonly string[] LinesPure = { "Pure! One suit. Chef's kiss.", "So clean. So pure. So many points." };
         static readonly string[] LinesBig = { "THAT'S the stuff.", "The numbers! Look at the numbers!", "Somebody frame that." };
-        static readonly string[] LinesWon = { "Too easy. The next one bites.", "Hand won. Grab a charm, quick.", "Not bad. For a human." };
+        static readonly string[] LinesWon = { "Too easy. The next one bites.", "Hand won. Tea house is open.", "Not bad. For a human." };
         static readonly string[] LinesLostTray = { "The tray giveth, the tray taketh.", "Ouch. Too greedy. I respect it.", "We'll get 'em next run." };
         static readonly string[] LinesLostBoard = { "Out of tiles. Close, though!", "Needed a bigger meld or two." };
-        static readonly string[] LinesPick = { "Ooh, good choice.", "I'd have picked that too.", "That one has potential." };
+        static readonly string[] LinesShop = { "Welcome to my tea house. No refunds.", "Jokers fire left to right. Arrange them wisely.", "Buy something. The tea isn't free either.", "Fresh stock. Mostly fresh." };
+        static readonly string[] LinesBuy = { "Pleasure doing business.", "Ooh, good choice.", "That one has potential.", "I'd have picked that too." };
         static readonly string[] LinesScroll = { "Studying, are we? Nerd. Love it.", "Knowledge is power. Power is points." };
+        static readonly string[] LinesSell = { "I'll give it a good home.", "Sold! No take-backs." };
+        static readonly string[] LinesBroke = { "Gold first, then jokers.", "This is a tea house, not a charity." };
         static readonly string[] LinesRunWon = { "You beat the Jade Emperor! I'm... actually impressed." };
 
         static string Any(string[] lines) => lines[Random.Range(0, lines.Length)];
@@ -112,7 +119,7 @@ namespace Mahjong
             meldsSeen.Clear();
             StartRound(1);
             Say(Any(LinesRunStart), 4f, true);
-            if (PlayerPrefs.GetInt("run_rules_seen2", 0) == 0) { PlayerPrefs.SetInt("run_rules_seen2", 1); PlayerPrefs.Save(); ShowRules(); }
+            if (PlayerPrefs.GetInt("run_rules_seen3", 0) == 0) { PlayerPrefs.SetInt("run_rules_seen3", 1); PlayerPrefs.Save(); ShowRules(); }
         }
 
         void StartRound(int round)
@@ -126,7 +133,7 @@ namespace Mahjong
             shown.Clear();
             shownScore = 0;
             BuildSlots();
-            BuildCharms();
+            BuildJokers();
             BuildBoard();
             UpdateHud();
             SetReadout(0, 0);
@@ -204,33 +211,14 @@ namespace Mahjong
             }
         }
 
-        bool CompletesMeld(int kind)
-        {
-            var tray = run.Tray;
-            if (tray.Contains(kind)) return true;
-            if (kind < 27)
-            {
-                int start = kind / 9 * 9, r = kind % 9;
-                bool Has(int rr) => rr >= 0 && rr <= 8 && tray.Contains(start + rr);
-                return (Has(r - 2) && Has(r - 1)) || (Has(r - 1) && Has(r + 1)) || (Has(r + 1) && Has(r + 2));
-            }
-            if (kind < 31)
-            {
-                var winds = new HashSet<int>();
-                foreach (int t in tray) if (t >= 27 && t < 31 && t != kind) winds.Add(t);
-                return winds.Count >= 2;
-            }
-            int others = 0;
-            for (int d = 31; d <= 33; d++) if (d != kind && tray.Contains(d)) others++;
-            return others == 2;
-        }
+        bool CompletesMeld(int kind) => run.CompletesMeld(kind);
 
         void FitCamera()
         {
             lastW = Screen.width; lastH = Screen.height;
             float aspect = (float)Screen.width / Mathf.Max(1, Screen.height);
             float w = contentMax.x - contentMin.x, h = contentMax.y - contentMin.y;
-            // board lives between the top HUD + guardian + charms (~185 of 844) and the readout + tray (~290 of 844)
+            // board lives between the top HUD + guardian + jokers (~185 of 844) and the readout + tray (~290 of 844)
             const float usableH = 0.44f, usableW = 0.92f, centerY = 0.565f;
             float size = Mathf.Max(h / usableH / 2f, w / usableW / 2f / aspect);
             cam.orthographicSize = size;
@@ -266,6 +254,7 @@ namespace Mahjong
             if (shownScore < target) shownScore = Mathf.Min(target, shownScore + Mathf.Max(30f, (target - shownScore) * 6f) * Time.deltaTime);
             else shownScore = target;
             scoreText.text = ((long)shownScore).ToString("N0");
+            goldText.text = "$" + run.Gold;
             float k = Mathf.Clamp01(shownScore / Mathf.Max(1, run.Target));
             barFill.rectTransform.sizeDelta = new Vector2(190f * k, 0);
             barFill.enabled = k > 0;
@@ -360,14 +349,32 @@ namespace Mahjong
             string name = (r.Pure ? "PURE " : "") + RunState.MeldNames[(int)r.Meld].ToUpperInvariant() + "!";
             StartCoroutine(Callout(name, MeldCalloutPos(), r.Pure ? GameUI.GoldTitle : MeldColors[(int)r.Meld], r.Meld == Meld.Pair && !r.Pure ? 30 : 40, 0.9f, false));
             comboText.text = MeldLine(r);
-            foreach (string trig in r.Triggers) if (charmViews.TryGetValue(trig, out var cv)) StartCoroutine(Bump(cv, 1.25f));
             var pops = new List<Coroutine>();
             foreach (int s in r.Consumed) pops.Add(StartCoroutine(Pop(slotTiles[s].rectTransform)));
-            yield return CountReadout(r.Chips, r.Mult);
+            yield return CountReadout(r.Steps[0].Chips, r.Steps[0].Mult);
             foreach (var p in pops) yield return p;
             for (int i = r.Consumed.Count - 1; i >= 0; i--) shown.RemoveAt(r.Consumed[i]);
             DrawTray();
             RefreshLooks();
+            // then every modifier fires in order (Guardian, Pure, Jokers left to right, Chain, Echo), Balatro-style
+            for (int i = 1; i < r.Steps.Count; i++)
+            {
+                var st = r.Steps[i];
+                SetReadout(st.Chips, st.Mult);
+                Color col = st.Kind == 0 ? StepChips : st.Kind == 3 ? GameUI.GoldTitle : StepMult;
+                Vector2 at;
+                if (st.JokerIndex >= 0 && st.JokerIndex < jokerViews.Count)
+                {
+                    var jv = jokerViews[st.JokerIndex];
+                    StartCoroutine(Bump(jv, 1.3f));
+                    at = ToFly(RectTransformUtility.WorldToScreenPoint(null, jv.position)) + Vector2.down * 34f;
+                }
+                else at = ToFly(RectTransformUtility.WorldToScreenPoint(null, readout.position)) + new Vector2(st.Kind == 0 ? -70f : 70f, 34f);
+                StartCoroutine(FloatText(st.Label, at, col, 17));
+                StartCoroutine(Bump(st.Kind == 0 ? chipsText.rectTransform : multText.rectTransform, 1.25f));
+                AudioManager.PlayPitch(Sfx.Tap, 1.15f + 0.08f * Mathf.Min(i, 8));
+                yield return new WaitForSeconds(0.22f);
+            }
             bool big = r.Gained >= run.Target * 0.3f;
             StartCoroutine(FloatText("+" + r.Gained.ToString("N0"), to + Vector2.up * 40f, big ? GameUI.GoldTitle : GameUI.Ivory, big ? 36 : 26));
             if (big || r.Meld == Meld.Court) StartCoroutine(Shake(big ? 0.35f : 0.2f));
@@ -383,7 +390,7 @@ namespace Mahjong
             var parts = new List<string>();
             parts.Add((r.Pure ? "PURE " : "") + RunState.MeldNames[(int)r.Meld].ToUpperInvariant());
             if (r.Chain >= 2) parts.Add("CHAIN x" + r.Chain);
-            foreach (var t in r.Triggers) parts.Add(t);
+            foreach (var st in r.Steps) if (st.JokerIndex >= 0 && !parts.Contains(st.Source)) parts.Add(st.Source);
             return string.Join("  ·  ", parts.ToArray());
         }
 
@@ -519,7 +526,7 @@ namespace Mahjong
             busy = true;
             foreach (var v in views) if (v.gameObject.activeSelf) v.Vanish(true);
             Say(Any(LinesWon), 3f, true);
-            ShowRewards();
+            StartCoroutine(OpenShopSoon());
         }
 
         void RunOver(bool trayFull)
@@ -528,7 +535,7 @@ namespace Mahjong
             AudioManager.Play(Sfx.Lose, 0f);
             Say(Any(trayFull ? LinesLostTray : LinesLostBoard), 5f, true);
             string why = trayFull ? "No meld for the last tile." : "Board ran out before the target.";
-            string body = why + "\n" + run.RoundTitle + "  ·  Score " + run.TotalScore.ToString("N0");
+            string body = why + "\n" + run.RoundTitle + "  ·  Score " + run.TotalScore.ToString("N0") + "  ·  " + run.Jokers.Count + " Jokers";
             GameUI.Current.ShowPanel(trayFull ? "Tray full!" : "Out of tiles", body, -1,
                 ("New run", () => { GameUI.Current.HidePanel(); NewRun(); }, true),
                 ("Main menu", () => { GameUI.Current.HidePanel(); game.ShowMainMenu(); }, true));
@@ -588,65 +595,190 @@ namespace Mahjong
             sb.Append("\n<color=#f5d06b><b>BONUSES</b></color>\n");
             sb.Append("+ tile values to Chips (Winds 10, Dragons 15)\n+1 Mult per tile left waiting in the tray\n");
             sb.Append("<b>Pure</b>: meld + other waiting tiles all one suit = x2 Mult\n<b>Chain</b>: melds back-to-back = x2, x3...\n\n");
-            sb.Append("Gold glow = that tile completes a meld.\nBeat the target, pick a reward. Each Wind's third hand is a <b>Guardian</b> with a nasty rule. Beat North to win.");
+            sb.Append("<color=#f5d06b><b>JOKERS</b></color>\nBought in Zhong's Tea House after each hand. They fire <b>left to right</b>: put +Mult Jokers before xMult ones. Some grow over the run, some bend the rules. Sell for half price.\n\n");
+            sb.Append("Gold glow = that tile completes a meld. Beat the target to earn gold ($1 interest per $5 held). Each Wind's third hand is a <b>Guardian</b> with a nasty rule. Beat North to win.");
             rulesBody.text = sb.ToString();
             rulesPanel.gameObject.SetActive(true);
         }
 
-        // ---------------- rewards ----------------
-        void ShowRewards()
+        // ---------------- Zhong's Tea House (shop) ----------------
+        IEnumerator OpenShopSoon()
         {
-            var offers = run.Offers();
+            yield return new WaitForSeconds(0.7f);
+            lastPayout = run.CashOut();
+            shopSelected = -1;
             pickPanel.gameObject.SetActive(true);
+            RefreshShop();
+            AudioManager.Play(Sfx.Earn, 0f);
+            Say(Any(LinesShop), 3.5f, true);
+        }
+
+        void RefreshShop()
+        {
             pickTitle.text = run.RoundTitle + " won!";
-            foreach (Transform c in pickCards) Destroy(c.gameObject);
-            float x0 = -(offers.Count - 1) * 61f;
-            for (int i = 0; i < offers.Count; i++)
+            var parts = new List<string>();
+            foreach (var p in lastPayout) parts.Add(p.label + " +$" + p.amount);
+            shopPayout.text = string.Join("   ·   ", parts.ToArray());
+            shopGold.text = "$" + run.Gold;
+
+            foreach (Transform c in shopJokers) Destroy(c.gameObject);
+            const float jw = 66f, jg = 6f;
+            float x0 = -((RunState.MaxJokers - 1) * (jw + jg)) / 2f;
+            for (int i = 0; i < RunState.MaxJokers; i++)
             {
-                var o = offers[i];
-                string glyph, name, desc, flavor;
-                if (o.IsScroll)
+                var pos = GameUI.V(x0 + i * (jw + jg), 0);
+                if (i >= run.Jokers.Count)
                 {
-                    int m = (int)o.Meld, lv = run.MeldLevel[m] + 1;
-                    glyph = "LV" + lv;
+                    var empty = GameUI.Rect("Empty", shopJokers, GameUI.V(0.5f, 0.5f), GameUI.V(0.5f, 0.5f), GameUI.V(0.5f, 0.5f), pos, GameUI.V(jw, 84));
+                    empty.gameObject.AddComponent<Image>().color = new Color(1, 1, 1, 0.06f);
+                    continue;
+                }
+                var card = JokerCard(shopJokers, run.Jokers[i], pos, GameUI.V(jw, 84), 10f, i == shopSelected);
+                int k = i;
+                GameUI.Clickable(card, () => { shopSelected = shopSelected == k ? -1 : k; RefreshShop(); if (shopSelected >= 0) Toast(JokerBlurb(run.Jokers[k]), 3f); });
+            }
+            shopActions.gameObject.SetActive(shopSelected >= 0 && shopSelected < run.Jokers.Count);
+            if (shopActions.gameObject.activeSelf) shopSellText.text = "SELL $" + run.Jokers[shopSelected].SellValue;
+
+            foreach (Transform c in shopItems) Destroy(c.gameObject);
+            float ix0 = -(run.Shop.Count - 1) * 61f;
+            for (int i = 0; i < run.Shop.Count; i++)
+            {
+                var item = run.Shop[i];
+                string tag, glyph, name, desc, flavor; Color tagCol;
+                if (item.IsScroll)
+                {
+                    int m = (int)item.Meld, lv = run.MeldLevel[m] + 1;
+                    tag = "SCROLL"; tagCol = StepChips; glyph = "LV" + lv;
                     name = "Scroll of " + RunState.MeldNames[m];
-                    desc = RunState.MeldNames[m] + " becomes " + RunState.MeldChipsAt(o.Meld, lv) + " x " + RunState.MeldMultAt(o.Meld, lv);
+                    desc = RunState.MeldNames[m] + " becomes " + RunState.MeldChipsAt(item.Meld, lv) + " x " + RunState.MeldMultAt(item.Meld, lv);
                     flavor = "Permanent for this run.";
                 }
                 else
                 {
-                    var def = RunState.Def(o.Charm);
-                    glyph = def.Glyph; name = def.Name; desc = def.Desc; flavor = def.Flavor;
+                    var def = RunState.Def(item.Joker);
+                    tag = def.Rarity.ToString().ToUpperInvariant() + " JOKER"; tagCol = RarityColors[(int)def.Rarity];
+                    glyph = JokerGlyph(item.Joker); name = def.Name; desc = def.Desc; flavor = def.Flavor;
                 }
-                var card = GameUI.Rect("Card", pickCards, GameUI.V(0.5f, 0.5f), GameUI.V(0.5f, 0.5f), GameUI.V(0.5f, 0.5f), GameUI.V(x0 + i * 122f, 0), GameUI.V(116, 214));
-                GameUI.Img(card, "menu_card", o.IsScroll ? new Color(0.75f, 0.9f, 1f) : Color.white, true, true);
-                if (o.IsScroll) GameUI.Label(card, "SCROLL", TileArt.InterBold, 9, GameUI.Hex("#8fc8ff"), GameUI.V(0.5f, 1), GameUI.V(0, -16), GameUI.V(100, 14));
-                else GameUI.Label(card, "CHARM", TileArt.InterBold, 9, GameUI.Gold, GameUI.V(0.5f, 1), GameUI.V(0, -16), GameUI.V(100, 14));
-                GameUI.Label(card, glyph, TileArt.CinzelBold, 30, o.IsScroll ? GameUI.Hex("#8fc8ff") : GameUI.GoldTitle, GameUI.V(0.5f, 1), GameUI.V(0, -46), GameUI.V(104, 40));
-                var nt = GameUI.Label(card, name, TileArt.CinzelBold, 13, GameUI.Ivory, GameUI.V(0.5f, 1), GameUI.V(0, -86), GameUI.V(104, 36));
+                var pos = GameUI.V(ix0 + i * 122f, 0);
+                var card = GameUI.Rect("Item", shopItems, GameUI.V(0.5f, 0.5f), GameUI.V(0.5f, 0.5f), GameUI.V(0.5f, 0.5f), pos, GameUI.V(116, 196));
+                var bg = GameUI.Img(card, "menu_card", item.IsScroll ? new Color(0.75f, 0.9f, 1f) : Color.white, true, true);
+                if (item.Sold) bg.color = new Color(1, 1, 1, 0.35f);
+                GameUI.Label(card, tag, TileArt.InterBold, 8.5f, tagCol, GameUI.V(0.5f, 1), GameUI.V(0, -15), GameUI.V(108, 14));
+                GameUI.Label(card, glyph, TileArt.CinzelBold, 28, item.IsScroll ? StepChips : tagCol, GameUI.V(0.5f, 1), GameUI.V(0, -42), GameUI.V(104, 38));
+                var nt = GameUI.Label(card, name, TileArt.CinzelBold, 12.5f, GameUI.Ivory, GameUI.V(0.5f, 1), GameUI.V(0, -80), GameUI.V(104, 34));
                 nt.horizontalOverflow = HorizontalWrapMode.Wrap;
-                var dt = GameUI.Label(card, desc, TileArt.InterSemi, 11f, GameUI.Ivory, GameUI.V(0.5f, 1), GameUI.V(0, -128), GameUI.V(100, 44));
+                var dt = GameUI.Label(card, desc, TileArt.InterSemi, 10.5f, GameUI.Ivory, GameUI.V(0.5f, 1), GameUI.V(0, -120), GameUI.V(100, 44));
                 dt.horizontalOverflow = HorizontalWrapMode.Wrap;
-                var ft = GameUI.Label(card, flavor, TileArt.InterSemi, 10f, GameUI.Muted, GameUI.V(0.5f, 1), GameUI.V(0, -176), GameUI.V(100, 44));
+                var ft = GameUI.Label(card, flavor, TileArt.InterSemi, 9.5f, GameUI.Muted, GameUI.V(0.5f, 1), GameUI.V(0, -164), GameUI.V(100, 40));
                 ft.horizontalOverflow = HorizontalWrapMode.Wrap; ft.fontStyle = FontStyle.Italic;
-                var reward = o;
-                GameUI.Clickable(card, () => TakeReward(reward));
+
+                var buy = GameUI.Rect("Buy", shopItems, GameUI.V(0.5f, 0.5f), GameUI.V(0.5f, 0.5f), GameUI.V(0.5f, 0.5f), pos + GameUI.V(0, -122), GameUI.V(104, 36));
+                bool afford = run.Gold >= item.Price;
+                GameUI.Img(buy, item.Sold || !afford ? "btn_dark" : "btn_gold", Color.white, true, true);
+                GameUI.Label(buy, item.Sold ? "SOLD" : "BUY $" + item.Price, TileArt.CinzelBold, 13, item.Sold || !afford ? GameUI.Muted : GameUI.Ink, GameUI.V(0.5f, 0.5f), GameUI.V(0, 1), GameUI.V(100, 34));
+                int idx = i;
+                if (!item.Sold) GameUI.Clickable(buy, () => BuyItem(idx));
             }
-            pickNote.text = run.CanTakeCharm ? "Charms last the whole run (max " + RunState.MaxCharms + ")." : "Charm slots full: a new charm replaces your oldest.";
+            rerollText.text = "REROLL $" + run.RerollCost;
         }
 
-        void TakeReward(Reward r)
+        void BuyItem(int i)
         {
-            run.Take(r);
+            bool scroll = run.Shop[i].IsScroll;
+            string err = run.Buy(i);
+            if (err != null) { Toast(err, 2f); AudioManager.Play(Sfx.Blocked); if (err.StartsWith("Not enough")) Say(Any(LinesBroke), 2.4f, true); return; }
             AudioManager.Play(Sfx.Earn, 0f);
-            NextRound();
-            Say(Any(r.IsScroll ? LinesScroll : LinesPick), 2.5f, true);
+            Say(Any(scroll ? LinesScroll : LinesBuy), 2.4f, true);
+            BuildJokers();
+            RefreshShop();
+        }
+
+        void SellSelected()
+        {
+            if (shopSelected < 0 || shopSelected >= run.Jokers.Count) return;
+            run.Sell(shopSelected);
+            shopSelected = -1;
+            AudioManager.Play(Sfx.Undo, 0f);
+            Say(Any(LinesSell), 2.2f, true);
+            BuildJokers();
+            RefreshShop();
+        }
+
+        void MoveSelected(int dir)
+        {
+            if (shopSelected < 0) return;
+            shopSelected = run.Move(shopSelected, dir);
+            AudioManager.Play(Sfx.Tap, 0f);
+            BuildJokers();
+            RefreshShop();
+        }
+
+        void RerollShop()
+        {
+            if (!run.Reroll()) { Toast("Not enough gold to reroll", 2f); AudioManager.Play(Sfx.Blocked); Say(Any(LinesBroke), 2.4f, true); return; }
+            AudioManager.Play(Sfx.Shuffle, 0f);
+            RefreshShop();
         }
 
         void NextRound()
         {
             pickPanel.gameObject.SetActive(false);
             StartRound(run.Round + 1);
+        }
+
+        string JokerBlurb(Joker j)
+        {
+            string v = run.JokerValue(j);
+            return j.Def.Name + ": " + j.Def.Desc + (v.Length > 0 ? "  (now " + v + ")" : "");
+        }
+
+        static string JokerGlyph(JokerId id)
+        {
+            switch (id)
+            {
+                case JokerId.BambooGrove: return "+40";
+                case JokerId.FullMoon: return "+4";
+                case JokerId.TenThousand: return "+20";
+                case JokerId.TwinPines: return "+30";
+                case JokerId.LuckySevens: return "77";
+                case JokerId.Abacus: return "+6";
+                case JokerId.GoldenToad: return "$3";
+                case JokerId.Lantern: return "+1";
+                case JokerId.Gambler: return "+1";
+                case JokerId.FourWinds: return "+8";
+                case JokerId.Chowhound: return "x2";
+                case JokerId.CleanSweep: return "x2";
+                case JokerId.Momentum: return ">>";
+                case JokerId.JadeRack: return "+1";
+                case JokerId.PaperTiger: return "+M";
+                case JokerId.HungryGhost: return "+C";
+                case JokerId.GappedBridge: return "2-4-6";
+                case JokerId.DragonsEye: return "x3";
+                case JokerId.Pressure: return "x3";
+                case JokerId.PuristsBrush: return "x1.5";
+                case JokerId.MixedBlessing: return "MIX";
+                case JokerId.EchoChamber: return "x2!";
+                default: return "x1.5";
+            }
+        }
+
+        /// <summary>A Joker card: rarity strip, glyph, name, live value for scaling Jokers.</summary>
+        RectTransform JokerCard(Transform parent, Joker j, Vector2 pos, Vector2 size, float nameSize, bool selected)
+        {
+            var def = j.Def;
+            var card = GameUI.Rect("Joker", parent, GameUI.V(0.5f, 0.5f), GameUI.V(0.5f, 0.5f), GameUI.V(0.5f, 0.5f), pos, size);
+            GameUI.Img(card, "btn_dark", selected ? GameUI.GoldTitle : Color.white, true, true);
+            var strip = GameUI.Rect("Rarity", card, GameUI.V(0, 1), GameUI.V(1, 1), GameUI.V(0.5f, 1), GameUI.V(0, -3), GameUI.V(-14, 4));
+            strip.gameObject.AddComponent<Image>().color = RarityColors[(int)def.Rarity];
+            bool tall = size.y >= 70;
+            if (tall) GameUI.Label(card, JokerGlyph(j.Id), TileArt.CinzelBold, 17, RarityColors[(int)def.Rarity], GameUI.V(0.5f, 1), GameUI.V(0, -22), GameUI.V(size.x - 4, 22));
+            var t = GameUI.Label(card, def.Name, TileArt.CinzelSemi, nameSize, GameUI.GoldLight, GameUI.V(0.5f, 0.5f), GameUI.V(0, tall ? -8 : 2), GameUI.V(size.x - 8, 26));
+            t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Truncate;
+            t.resizeTextForBestFit = true; t.resizeTextMinSize = 6; t.resizeTextMaxSize = Mathf.RoundToInt(nameSize);
+            string v = run.JokerValue(j);
+            if (v.Length > 0) GameUI.Label(card, v, TileArt.InterBold, 8.5f, StepMult, GameUI.V(0.5f, 0), GameUI.V(0, 8), GameUI.V(size.x - 4, 12));
+            return card;
         }
 
         // ---------------- UI ----------------
@@ -679,14 +811,16 @@ namespace Mahjong
             GameUI.Img(track, "bar_track", Color.white, true);
             barFill = GameUI.Img(GameUI.Rect("Fill", track, V(0, 0), V(0, 1), V(0, 0.5f), Vector2.zero, V(0, 0)), "bar_fill", Color.white, true);
 
-            // guardian rule pill + charms
+            goldText = GameUI.Label(top, "$0", TileArt.CinzelBold, 15, GameUI.GoldTitle, V(1, 0.5f), V(-88, 2), V(56, 24));
+
+            // guardian rule pill + jokers
             guardianPill = GameUI.Rect("Guardian", safe, V(0.5f, 1), V(0.5f, 1), V(0.5f, 0.5f), V(0, -116), V(356, 24));
             guardianPill.gameObject.AddComponent<Image>().color = GuardianRed;
             guardianText = GameUI.Label(guardianPill, "", TileArt.InterBold, 11, GameUI.Hex("#ffd9cf"), V(0.5f, 0.5f), Vector2.zero, V(350, 22));
-            charmRow = GameUI.Rect("Charms", safe, V(0.5f, 1), V(0.5f, 1), V(0.5f, 0.5f), V(0, -152), V(370, 44));
+            jokerRow = GameUI.Rect("Jokers", safe, V(0.5f, 1), V(0.5f, 1), V(0.5f, 0.5f), V(0, -156), V(370, 50));
 
             // Balatro-style readout: CHIPS x MULT, with the meld line above
-            var readout = GameUI.Rect("Readout", safe, V(0.5f, 0), V(0.5f, 0), V(0.5f, 0.5f), V(0, 236), V(300, 40));
+            readout = GameUI.Rect("Readout", safe, V(0.5f, 0), V(0.5f, 0), V(0.5f, 0.5f), V(0, 236), V(300, 40));
             var chips = GameUI.Rect("Chips", readout, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), V(-70, 0), V(110, 38));
             chips.gameObject.AddComponent<Image>().color = ChipsBlue;
             chipsText = GameUI.Label(chips, "0", TileArt.CinzelBold, 20, Color.white, V(0.5f, 0.5f), V(0, 1), V(104, 36));
@@ -726,17 +860,39 @@ namespace Mahjong
             toastGroup = toast.gameObject.AddComponent<CanvasGroup>();
             toastGroup.blocksRaycasts = false; toastGroup.alpha = 0;
 
-            // reward overlay
-            pickPanel = GameUI.Stretch("Pick", go.transform);
-            var dim = pickPanel.gameObject.AddComponent<Image>(); dim.color = new Color(0, 0, 0, 0.75f);
-            pickTitle = GameUI.Label(pickPanel, "", TileArt.CinzelBold, 22, GameUI.GoldTitle, V(0.5f, 0.5f), V(0, 210), V(380, 40));
-            GameUI.Label(pickPanel, "Choose a reward", TileArt.CinzelSemi, 15, GameUI.Ivory, V(0.5f, 0.5f), V(0, 172), V(380, 24));
-            pickCards = GameUI.Rect("Cards", pickPanel, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), V(0, 20), V(380, 220));
-            pickNote = GameUI.Label(pickPanel, "", TileArt.InterSemi, 11.5f, GameUI.Muted, V(0.5f, 0.5f), V(0, -112), V(360, 20));
-            var skip = GameUI.Rect("Skip", pickPanel, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), V(0, -160), V(160, 44));
-            GameUI.Img(skip, "btn_dark", Color.white, true, true);
-            GameUI.Label(skip, "SKIP", TileArt.CinzelSemi, 14, GameUI.GoldLight, V(0.5f, 0.5f), V(0, 1), V(150, 40));
-            GameUI.Clickable(skip, NextRound);
+            // Zhong's Tea House (shop overlay): under Zhong and the toast so he can talk while you shop
+            pickPanel = GameUI.Stretch("Shop", safe);
+            pickPanel.SetSiblingIndex(host.GetSiblingIndex());
+            var dim = pickPanel.gameObject.AddComponent<Image>(); dim.color = new Color(0, 0, 0, 0.8f);
+            pickTitle = GameUI.Label(pickPanel, "", TileArt.CinzelBold, 21, GameUI.GoldTitle, V(0.5f, 0.5f), V(0, 318), V(380, 34));
+            shopPayout = GameUI.Label(pickPanel, "", TileArt.InterSemi, 11, GameUI.Muted, V(0.5f, 0.5f), V(0, 290), V(380, 18));
+            shopGold = GameUI.Label(pickPanel, "$0", TileArt.CinzelBold, 30, GameUI.GoldTitle, V(0.5f, 0.5f), V(0, 256), V(200, 40));
+            GameUI.Label(pickPanel, "YOUR JOKERS  ·  FIRE LEFT TO RIGHT", TileArt.InterBold, 9.5f, GameUI.Gold, V(0.5f, 0.5f), V(0, 214), V(380, 16));
+            shopJokers = GameUI.Rect("Jokers", pickPanel, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), V(0, 158), V(380, 90));
+            shopActions = GameUI.Rect("Actions", pickPanel, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), V(0, 92), V(300, 40));
+            var left = GameUI.Rect("Left", shopActions, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), V(-100, 0), V(56, 38));
+            GameUI.Img(left, "btn_dark", Color.white, true, true);
+            GameUI.Label(left, "<", TileArt.CinzelBold, 20, GameUI.GoldLight, V(0.5f, 0.5f), V(0, 1), V(50, 36));
+            GameUI.Clickable(left, () => MoveSelected(-1));
+            var right = GameUI.Rect("Right", shopActions, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), V(-36, 0), V(56, 38));
+            GameUI.Img(right, "btn_dark", Color.white, true, true);
+            GameUI.Label(right, ">", TileArt.CinzelBold, 20, GameUI.GoldLight, V(0.5f, 0.5f), V(0, 1), V(50, 36));
+            GameUI.Clickable(right, () => MoveSelected(1));
+            var sell = GameUI.Rect("Sell", shopActions, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), V(70, 0), V(128, 38));
+            sell.gameObject.AddComponent<Image>().color = GuardianRed;
+            shopSellText = GameUI.Label(sell, "SELL", TileArt.CinzelBold, 14, GameUI.Hex("#ffd9cf"), V(0.5f, 0.5f), V(0, 1), V(120, 36));
+            GameUI.Clickable(sell, SellSelected);
+            shopActions.gameObject.SetActive(false);
+            GameUI.Label(pickPanel, "ZHONG'S TEA HOUSE", TileArt.CinzelBold, 14, GameUI.Ivory, V(0.5f, 0.5f), V(0, 52), V(380, 22));
+            shopItems = GameUI.Rect("Items", pickPanel, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), V(0, -66), V(380, 200));
+            var reroll = GameUI.Rect("Reroll", pickPanel, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), V(-88, -258), V(160, 46));
+            GameUI.Img(reroll, "btn_dark", Color.white, true, true);
+            rerollText = GameUI.Label(reroll, "REROLL $2", TileArt.CinzelSemi, 14, GameUI.GoldLight, V(0.5f, 0.5f), V(0, 1), V(150, 40));
+            GameUI.Clickable(reroll, RerollShop);
+            var next = GameUI.Rect("Next", pickPanel, V(0.5f, 0.5f), V(0.5f, 0.5f), V(0.5f, 0.5f), V(88, -258), V(160, 46));
+            GameUI.Img(next, "btn_gold", Color.white, true, true);
+            GameUI.Label(next, "NEXT HAND", TileArt.CinzelBold, 14, GameUI.Ink, V(0.5f, 0.5f), V(0, 1), V(150, 40));
+            GameUI.Clickable(next, NextRound);
             pickPanel.gameObject.SetActive(false);
             ApplySafeArea();
         }
@@ -791,28 +947,25 @@ namespace Mahjong
             trayHint.color = free <= 1 ? GameUI.Hex("#ff8a75") : GameUI.Muted;
         }
 
-        void BuildCharms()
+        void BuildJokers()
         {
-            foreach (Transform c in charmRow) Destroy(c.gameObject);
-            charmViews.Clear();
-            int n = run.Charms.Count;
+            foreach (Transform c in jokerRow) Destroy(c.gameObject);
+            jokerViews.Clear();
+            int n = run.Jokers.Count;
             if (n == 0)
             {
-                GameUI.Label(charmRow, "No charms yet: win a hand to pick one", TileArt.InterSemi, 11, GameUI.Muted, GameUI.V(0.5f, 0.5f), Vector2.zero, GameUI.V(360, 20));
+                GameUI.Label(jokerRow, "No Jokers yet: win a hand, then shop at Zhong's", TileArt.InterSemi, 11, GameUI.Muted, GameUI.V(0.5f, 0.5f), Vector2.zero, GameUI.V(360, 20));
                 return;
             }
-            const float w = 70f, gap = 4f;
+            const float w = 68f, gap = 4f;
             float x0 = -((n - 1) * (w + gap)) / 2f;
             for (int i = 0; i < n; i++)
             {
-                var def = RunState.Def(run.Charms[i]);
-                var c = GameUI.Rect("Charm", charmRow, GameUI.V(0.5f, 0.5f), GameUI.V(0.5f, 0.5f), GameUI.V(0.5f, 0.5f), GameUI.V(x0 + i * (w + gap), 0), GameUI.V(w, 42));
-                GameUI.Img(c, "btn_dark", Color.white, true, true);
-                var t = GameUI.Label(c, def.Name, TileArt.CinzelSemi, 10, GameUI.GoldLight, GameUI.V(0.5f, 0.5f), GameUI.V(0, 0), GameUI.V(64, 38));
-                t.horizontalOverflow = HorizontalWrapMode.Wrap;
-                string msg = def.Name + ": " + def.Desc;
-                GameUI.Clickable(c, () => Toast(msg, 2.5f));
-                charmViews[def.Name] = c;
+                var j = run.Jokers[i];
+                var c = JokerCard(jokerRow, j, GameUI.V(x0 + i * (w + gap), 0), GameUI.V(w, 48), 9.5f, false);
+                string msg = JokerBlurb(j);
+                GameUI.Clickable(c, () => Toast(msg, 3f));
+                jokerViews.Add(c);
             }
         }
 

@@ -3,11 +3,17 @@ using System.Collections.Generic;
 
 namespace Mahjong
 {
-    public enum CharmId
+    public enum JokerId
     {
-        JadeRack, DragonsEye, FourWinds, BambooGrove, TenThousand, FullMoon, LuckySevens, Gambler, Momentum, CleanSweep, Pressure, Abacus,
-        Chowhound, PuristsBrush, TwinPines
+        // common
+        BambooGrove, FullMoon, TenThousand, TwinPines, LuckySevens, Abacus, GoldenToad, Lantern,
+        // uncommon
+        Gambler, FourWinds, Chowhound, CleanSweep, Momentum, JadeRack, PaperTiger, HungryGhost, GappedBridge,
+        // rare
+        DragonsEye, Pressure, PuristsBrush, MixedBlessing, EchoChamber, EmperorsSeal,
     }
+
+    public enum Rarity { Common, Uncommon, Rare }
 
     /// <summary>Mahjong melds are this mode's hand types (Balatro: Pair, Straight, ...).</summary>
     public enum Meld { Pair, Chow, Gale, Court }
@@ -15,13 +21,24 @@ namespace Mahjong
     /// <summary>Boss of the third hand of every Wind.</summary>
     public enum Guardian { None, NarrowGate, Miser, StoneFace, JadeEmperor }
 
-    public class CharmDef
+    public class JokerDef
     {
-        public CharmId Id;
-        public string Name, Desc, Flavor, Glyph;
-        public bool Stackable;
-        public CharmDef(CharmId id, string glyph, string name, string desc, string flavor, bool stackable = false)
-        { Id = id; Glyph = glyph; Name = name; Desc = desc; Flavor = flavor; Stackable = stackable; }
+        public JokerId Id;
+        public Rarity Rarity;
+        public string Name, Desc, Flavor;
+        public bool Stackable, Scaling;
+        public JokerDef(JokerId id, Rarity rarity, string name, string desc, string flavor, bool stackable = false, bool scaling = false)
+        { Id = id; Rarity = rarity; Name = name; Desc = desc; Flavor = flavor; Stackable = stackable; Scaling = scaling; }
+        public int Price => Rarity == Rarity.Common ? 4 : Rarity == Rarity.Uncommon ? 6 : 8;
+    }
+
+    /// <summary>An owned Joker. Counter holds a scaling Joker's growth.</summary>
+    public class Joker
+    {
+        public JokerId Id;
+        public int Counter;
+        public JokerDef Def => RunState.Def(Id);
+        public int SellValue => Math.Max(1, Def.Price / 2);
     }
 
     public class GuardianDef
@@ -31,12 +48,25 @@ namespace Mahjong
         public GuardianDef(Guardian id, string name, string rule, string taunt) { Id = id; Name = name; Rule = rule; Taunt = taunt; }
     }
 
-    /// <summary>A reward after a won hand: a Charm, or a Scroll that levels up a meld.</summary>
-    public struct Reward
+    /// <summary>Something for sale in the shop: a Joker, or a Scroll that levels up a meld.</summary>
+    public class ShopItem
     {
         public bool IsScroll;
-        public CharmId Charm;
+        public JokerId Joker;
         public Meld Meld;
+        public bool Sold;
+        public int Price => IsScroll ? 3 : RunState.Def(Joker).Price;
+    }
+
+    /// <summary>One step of the scoring sequence (Balatro-style): who fired, what it did, chips/mult after it.</summary>
+    public class ScoreStep
+    {
+        public string Source;          // meld name, "Pure", "Chain", a Guardian or Joker name
+        public int JokerIndex = -1;    // >= 0 when a Joker fired (its slot, left to right)
+        public string Label;           // "+40 Chips", "+4 Mult", "x2 Mult"
+        public int Kind;               // 0 = chips, 1 = +mult, 2 = xmult, 3 = other
+        public int Chips;
+        public float Mult;
     }
 
     /// <summary>What happened when a tile was picked into the tray (drives the animation and HUD).</summary>
@@ -48,59 +78,69 @@ namespace Mahjong
         public bool Matched;                                   // a meld formed and cleared
         public Meld Meld;
         public readonly List<int> Consumed = new List<int>();  // tray slots used by the meld (before removal)
-        public bool Pure;
+        public bool Pure, Echo;
         public int Chips;
         public float Mult;
         public int Chain;
         public long Gained;
-        public readonly List<string> Triggers = new List<string>();   // charm names that fired
+        public readonly List<ScoreStep> Steps = new List<ScoreStep>();
         public bool RoundWon, RunWon, TrayFull, BoardOut;
     }
 
     /// <summary>
     /// Roguelike run rules (no Unity). Mahjong board + a tray of slots: pick a free tile and it goes to the tray.
     /// When the new tile completes a meld with tiles already in the tray (Pair, Chow, Gale, Dragon Court) the meld clears
-    /// and scores Chips x Mult. Full tray with no meld = run over. Four Winds x three hands; the third is a Guardian.
+    /// and scores Chips x Mult, then every Joker fires left to right. Full tray with no meld = run over.
+    /// Four Winds x three hands; the third is a Guardian. Gold from won hands buys Jokers and Scrolls in the shop.
     /// </summary>
     public class RunState
     {
-        public const int BaseSlots = 5, MaxCharms = 5, HandsPerWind = 3, Winds = 4, TotalRounds = HandsPerWind * Winds;
+        public const int BaseSlots = 5, MaxJokers = 5, HandsPerWind = 3, Winds = 4, TotalRounds = HandsPerWind * Winds, StartGold = 4;
         public static readonly string[] WindNames = { "East", "South", "West", "North" };
 
         public static readonly string[] MeldNames = { "Pair", "Chow", "Gale", "Dragon Court" };
         public static readonly string[] MeldDescs = { "Two identical tiles", "Three in a row, same suit", "Three different Winds", "All three Dragons" };
         static readonly int[] MeldChips = { 10, 30, 40, 50 }, MeldMult = { 1, 3, 4, 5 }, ChipsPerLevel = { 10, 20, 25, 25 }, MultPerLevel = { 1, 2, 2, 2 };
 
-        public static readonly CharmDef[] AllCharms =
+        public static readonly JokerDef[] AllJokers =
         {
-            new CharmDef(CharmId.JadeRack, "+1", "Jade Rack", "+1 tray slot", "More room for bad decisions.", true),
-            new CharmDef(CharmId.DragonsEye, "x3", "Dragon's Eye", "Dragon melds: x3 Mult", "It's watching. It approves."),
-            new CharmDef(CharmId.FourWinds, "+6", "Four Winds", "Wind melds: +6 Mult", "Every direction is up."),
-            new CharmDef(CharmId.BambooGrove, "+40", "Bamboo Grove", "Bamboo melds: +40 Chips", "Grows an inch a day. Scores more."),
-            new CharmDef(CharmId.TenThousand, "x1.5", "Ten Thousand", "Character melds: x1.5 Mult", "Wan wan wan."),
-            new CharmDef(CharmId.FullMoon, "+3", "Full Moon", "Circle melds: +3 Mult", "Round tiles, round numbers."),
-            new CharmDef(CharmId.LuckySevens, "77", "Lucky Sevens", "Melds with a 7: +77 Chips", "Statistically meaningless. Emotionally vital."),
-            new CharmDef(CharmId.Gambler, "x2", "Gambler", "Waiting tiles give double Mult", "Fortune favours the cluttered."),
-            new CharmDef(CharmId.Momentum, ">>", "Momentum", "Chains grow twice as fast", "Don't stop. Don't think."),
-            new CharmDef(CharmId.CleanSweep, "x2", "Clean Sweep", "x2 Mult if the meld empties the tray", "Marie Kondo has entered the chat."),
-            new CharmDef(CharmId.Pressure, "x3", "Pressure", "x3 Mult if the tray was one from full", "Diamonds are made this way."),
-            new CharmDef(CharmId.Abacus, "+5", "Abacus", "+5 Chips per meld cleared this hand", "Click, clack, profit."),
-            new CharmDef(CharmId.Chowhound, "x2", "Chowhound", "Chows: x2 Mult", "Always hungry for a run."),
-            new CharmDef(CharmId.PuristsBrush, "x3", "Purist's Brush", "Pure melds give x3 instead of x2", "One suit. One stroke. One truth."),
-            new CharmDef(CharmId.TwinPines, "+30", "Twin Pines", "Pairs: +30 Chips", "Two of a kind, twice the pine."),
+            new JokerDef(JokerId.BambooGrove, Rarity.Common, "Bamboo Grove", "Bamboo melds: +40 Chips", "Grows an inch a day. Scores more."),
+            new JokerDef(JokerId.FullMoon, Rarity.Common, "Full Moon", "Circle melds: +4 Mult", "Round tiles, round numbers."),
+            new JokerDef(JokerId.TenThousand, Rarity.Common, "Ten Thousand", "Character melds: +20 Chips, +2 Mult", "Wan wan wan."),
+            new JokerDef(JokerId.TwinPines, Rarity.Common, "Twin Pines", "Pairs: +30 Chips", "Two of a kind, twice the pine."),
+            new JokerDef(JokerId.LuckySevens, Rarity.Common, "Lucky Sevens", "Melds with a 7: +77 Chips", "Statistically meaningless. Emotionally vital."),
+            new JokerDef(JokerId.Abacus, Rarity.Common, "Abacus", "+6 Chips per meld already cleared this hand", "Click, clack, profit."),
+            new JokerDef(JokerId.GoldenToad, Rarity.Common, "Golden Toad", "+$3 at the end of every hand", "Three legs, one coin, zero shame."),
+            new JokerDef(JokerId.Lantern, Rarity.Uncommon, "Lantern", "+1 Mult per empty tray slot", "Light travels best through empty rooms."),
+
+            new JokerDef(JokerId.Gambler, Rarity.Uncommon, "Gambler", "+1 Mult per tile left waiting", "Fortune favours the cluttered."),
+            new JokerDef(JokerId.FourWinds, Rarity.Uncommon, "Four Winds", "Wind melds: +8 Mult", "Every direction is up."),
+            new JokerDef(JokerId.Chowhound, Rarity.Uncommon, "Chowhound", "Chows: x2 Mult", "Always hungry for a run."),
+            new JokerDef(JokerId.CleanSweep, Rarity.Uncommon, "Clean Sweep", "x2 Mult if the meld empties the tray", "Marie Kondo has entered the chat."),
+            new JokerDef(JokerId.Momentum, Rarity.Uncommon, "Momentum", "Chains grow twice as fast", "Don't stop. Don't think."),
+            new JokerDef(JokerId.JadeRack, Rarity.Uncommon, "Jade Rack", "+1 tray slot", "More room for bad decisions.", stackable: true),
+            new JokerDef(JokerId.PaperTiger, Rarity.Uncommon, "Paper Tiger", "+1 Mult for every Chow cleared this run", "Roars a little louder each time.", scaling: true),
+            new JokerDef(JokerId.HungryGhost, Rarity.Uncommon, "Hungry Ghost", "+5 Chips for every Pair cleared this run", "Never full. Never satisfied.", scaling: true),
+            new JokerDef(JokerId.GappedBridge, Rarity.Uncommon, "Gapped Bridge", "Chows may skip a rank (2-4-6)", "Mind the gap. Then jump it."),
+
+            new JokerDef(JokerId.DragonsEye, Rarity.Rare, "Dragon's Eye", "Dragon melds: x3 Mult", "It's watching. It approves."),
+            new JokerDef(JokerId.Pressure, Rarity.Rare, "Pressure", "x3 Mult if the tray was one from full", "Diamonds are made this way."),
+            new JokerDef(JokerId.PuristsBrush, Rarity.Rare, "Purist's Brush", "Pure melds: x1.5 more Mult", "One suit. One stroke. One truth."),
+            new JokerDef(JokerId.MixedBlessing, Rarity.Rare, "Mixed Blessing", "Chows may mix suits", "Rules are suggestions."),
+            new JokerDef(JokerId.EchoChamber, Rarity.Rare, "Echo Chamber", "First meld of each hand scores twice", "Echo... echo... echo..."),
+            new JokerDef(JokerId.EmperorsSeal, Rarity.Rare, "Emperor's Seal", "x1.5 Mult, +x0.5 per Guardian beaten", "Stamped, approved, unstoppable.", scaling: true),
         };
 
         public static readonly GuardianDef[] AllGuardians =
         {
             null,
             new GuardianDef(Guardian.NarrowGate, "The Narrow Gate", "Tray has one fewer slot", "Mind your elbows. It's cosy in here."),
-            new GuardianDef(Guardian.Miser, "The Miser", "Pairs score half", "Pairs? How common. Half price."),
-            new GuardianDef(Guardian.StoneFace, "Stone Face", "Chains don't multiply", "...")
-            ,
-            new GuardianDef(Guardian.JadeEmperor, "The Jade Emperor", "One fewer slot, and pairs score half", "You've come far, little tile. No further."),
+            new GuardianDef(Guardian.Miser, "The Miser", "Pairs score half Chips", "Pairs? How common. Half price."),
+            new GuardianDef(Guardian.StoneFace, "Stone Face", "Chains don't multiply", "..."),
+            new GuardianDef(Guardian.JadeEmperor, "The Jade Emperor", "One fewer slot, pairs half Chips", "You've come far, little tile. No further."),
         };
 
-        public static CharmDef Def(CharmId id) => AllCharms[(int)id];
+        public static JokerDef Def(JokerId id) => AllJokers[(int)id];
         public static GuardianDef Def(Guardian g) => AllGuardians[(int)g];
 
         /// <summary>Boards per round.</summary>
@@ -116,9 +156,13 @@ namespace Mahjong
         public string BestMeldName { get; private set; } = "";
         public Board Board { get; private set; }
         public Guardian Guardian { get; private set; }
+        public int GuardiansBeaten { get; private set; }
+        public int Gold { get; private set; } = StartGold;
         public readonly List<int> Tray = new List<int>();
-        public readonly List<CharmId> Charms = new List<CharmId>();
+        public readonly List<Joker> Jokers = new List<Joker>();
         public readonly int[] MeldLevel = { 1, 1, 1, 1 };
+        public readonly List<ShopItem> Shop = new List<ShopItem>();
+        public int RerollCost { get; private set; } = 2;
         public bool Over { get; private set; }
         public bool RoundComplete { get; private set; }
 
@@ -141,14 +185,14 @@ namespace Mahjong
         {
             get
             {
-                int c = BaseSlots;
-                foreach (var ch in Charms) if (ch == CharmId.JadeRack) c++;
+                int c = BaseSlots + Count(JokerId.JadeRack);
                 if (Guardian == Guardian.NarrowGate || Guardian == Guardian.JadeEmperor) c--;
                 return c;
             }
         }
 
-        public bool Has(CharmId id) => Charms.Contains(id);
+        public bool Has(JokerId id) { foreach (var j in Jokers) if (j.Id == id) return true; return false; }
+        public int Count(JokerId id) { int n = 0; foreach (var j in Jokers) if (j.Id == id) n++; return n; }
 
         public static int MeldChipsAt(Meld m, int level) => MeldChips[(int)m] + ChipsPerLevel[(int)m] * (level - 1);
         public static int MeldMultAt(Meld m, int level) => MeldMult[(int)m] + MultPerLevel[(int)m] * (level - 1);
@@ -157,12 +201,12 @@ namespace Mahjong
 
         public static string LayoutFor(int round) => RoundLayouts[Math.Min(round, RoundLayouts.Length) - 1];
 
-        /// <summary>Target = the board's total pair chips x a factor that rises each hand (Guardians a little more).</summary>
-        public static double TargetFactor(int round) => TargetFactors[Math.Min(round, TargetFactors.Length) - 1] + 0.3 * Math.Max(0, round - TargetFactors.Length);
+        public static double TargetFactor(int round) => TargetFactors[Math.Min(round, TargetFactors.Length) - 1] * Math.Pow(1.45, Math.Max(0, round - TargetFactors.Length));
 
-        // Tuned with bots (no charms): careful pair play clears about 1.05x the board's pair chips, so the first Wind is
-        // winnable by playing safe, and later Winds need melds, Pure trays, chains, charms and scrolls.
-        static readonly double[] TargetFactors = { 0.55, 0.7, 0.85, 0.95, 1.1, 1.25, 1.4, 1.55, 1.75, 1.95, 2.15, 2.4 };
+        // Geometric like Balatro's antes (~x1.45 per hand), tuned with bots: careful play without Jokers clears about
+        // 1.05x the board's pair chips, so it wins the first two hands and stalls by the South Wind; a bot that shops
+        // sensibly wins ~15% of runs. Jokers, Scrolls and smart hoarding carry a human further.
+        static readonly double[] TargetFactors = { 0.55, 0.75, 0.9, 1.25, 1.9, 2.8, 4.2, 6.2, 9, 13, 19, 27 };
 
         public void StartRound(int round)
         {
@@ -228,24 +272,32 @@ namespace Mahjong
         static bool IsNumbered(int kind) => kind < 27;
 
         // ---------------- melds ----------------
-        class Candidate { public Meld meld; public List<int> slots; public int chips; public float mult; public bool pure; public List<string> triggers; public long gain; }
+        class Candidate { public Meld meld; public List<int> slots; public PickResult score; }
 
-        /// <summary>All melds the new tile would complete with the tray as it is.</summary>
-        List<Candidate> Candidates(int kind)
+        /// <summary>True if picking this kind now would complete a meld (drives the gold glow).</summary>
+        public bool CompletesMeld(int kind) => FindMelds(kind, false).Count > 0;
+
+        /// <summary>All melds the new tile would complete with the tray as it is (scored when score = true).</summary>
+        List<Candidate> FindMelds(int kind, bool score)
         {
             var list = new List<Candidate>();
             int pair = Tray.IndexOf(kind);
             if (pair >= 0) list.Add(new Candidate { meld = Meld.Pair, slots = new List<int> { pair } });
             if (IsNumbered(kind))
             {
-                int start = kind / 9 * 9, r = kind % 9;
-                int[,] opts = { { -2, -1 }, { -1, 1 }, { 1, 2 } };
-                for (int o = 0; o < 3; o++)
+                int r = kind % 9;
+                var steps = new List<int> { 1 };
+                if (Has(JokerId.GappedBridge)) steps.Add(2);
+                foreach (int d in steps)
                 {
-                    int a = r + opts[o, 0], b = r + opts[o, 1];
-                    if (a < 0 || b > 8) continue;
-                    int ia = Tray.IndexOf(start + a), ib = Tray.IndexOf(start + b);
-                    if (ia >= 0 && ib >= 0) list.Add(new Candidate { meld = Meld.Chow, slots = new List<int> { ia, ib } });
+                    int[,] opts = { { -2 * d, -d }, { -d, d }, { d, 2 * d } };
+                    for (int o = 0; o < 3; o++)
+                    {
+                        int ra = r + opts[o, 0], rb = r + opts[o, 1];
+                        if (ra < 0 || rb > 8) continue;
+                        int ia = FindRank(kind, ra, -1), ib = FindRank(kind, rb, ia);
+                        if (ia >= 0 && ib >= 0) list.Add(new Candidate { meld = Meld.Chow, slots = new List<int> { ia, ib } });
+                    }
                 }
             }
             else if (TileKinds.SuitOf(kind) == Suit.Wind)
@@ -267,93 +319,131 @@ namespace Mahjong
                 }
                 if (slots.Count == 2) list.Add(new Candidate { meld = Meld.Court, slots = slots });
             }
-            foreach (var c in list) Evaluate(c, kind);
+            if (score) foreach (var c in list) c.score = Evaluate(c, kind);
             return list;
         }
 
-        void Evaluate(Candidate c, int kind)
+        /// <summary>Tray slot holding a numbered tile of this rank: same suit, or any suit with Mixed Blessing.</summary>
+        int FindRank(int kind, int rank, int except)
         {
-            c.triggers = new List<string>();
+            int same = kind / 9 * 9 + rank;
+            for (int i = 0; i < Tray.Count; i++) if (i != except && Tray[i] == same) return i;
+            if (!Has(JokerId.MixedBlessing)) return -1;
+            for (int i = 0; i < Tray.Count; i++) if (i != except && Tray[i] < 27 && Tray[i] % 9 == rank) return i;
+            return -1;
+        }
+
+        static string Fmt(float v) => v % 1f == 0 ? v.ToString("0") : v.ToString("0.#");
+
+        /// <summary>
+        /// Balatro-style scoring: the meld's base (+ tile chips, + waiting tiles), Guardian rules, Pure, then every Joker
+        /// left to right (order matters: +Mult before xMult is worth more), then Chain, then Echo.
+        /// </summary>
+        PickResult Evaluate(Candidate c, int kind)
+        {
+            var r = new PickResult { Meld = c.meld };
             var tiles = new List<int> { kind };
             foreach (int s in c.slots) tiles.Add(Tray[s]);
             int fam = Family(kind);
+            Suit suit = TileKinds.SuitOf(kind);
+            int waiting = Tray.Count - c.slots.Count;
             bool any7 = false;
             int chips = MeldBaseChips(c.meld);
             foreach (int t in tiles) { chips += TileValue(t); if (IsNumbered(t) && t % 9 == 6) any7 = true; }
-
-            if (fam == 1 && Has(CharmId.BambooGrove)) { chips += 40; c.triggers.Add("Bamboo Grove"); }
-            if (any7 && Has(CharmId.LuckySevens)) { chips += 77; c.triggers.Add("Lucky Sevens"); }
-            if (c.meld == Meld.Pair && Has(CharmId.TwinPines)) { chips += 30; c.triggers.Add("Twin Pines"); }
-            if (MeldsThisRound > 0 && Has(CharmId.Abacus)) { chips += 5 * MeldsThisRound; c.triggers.Add("Abacus"); }
-            if (c.meld == Meld.Pair && (Guardian == Guardian.Miser || Guardian == Guardian.JadeEmperor)) chips /= 2;
-
-            int waiting = Tray.Count - c.slots.Count;               // tiles left behind in the tray
             float mult = MeldBaseMult(c.meld) + waiting;
-            if (waiting > 0 && Has(CharmId.Gambler)) { mult += waiting; c.triggers.Add("Gambler"); }
-            Suit suit = TileKinds.SuitOf(kind);
-            if (suit == Suit.Wind && Has(CharmId.FourWinds)) { mult += 6; c.triggers.Add("Four Winds"); }
-            if (suit == Suit.Dots && Has(CharmId.FullMoon)) { mult += 3; c.triggers.Add("Full Moon"); }
-            if (suit == Suit.Dragon && Has(CharmId.DragonsEye)) { mult *= 3; c.triggers.Add("Dragon's Eye"); }
-            if (suit == Suit.Stars && Has(CharmId.TenThousand)) { mult *= 1.5f; c.triggers.Add("Ten Thousand"); }
-            if (c.meld == Meld.Chow && Has(CharmId.Chowhound)) { mult *= 2; c.triggers.Add("Chowhound"); }
-            if (waiting == 0 && Has(CharmId.CleanSweep)) { mult *= 2; c.triggers.Add("Clean Sweep"); }
-            if (Tray.Count == Capacity - 1 && Has(CharmId.Pressure)) { mult *= 3; c.triggers.Add("Pressure"); }
+            bool pure = waiting >= 1 && Tray.Count + 1 >= 3;
+            foreach (int t in Tray) if (Family(t) != fam) { pure = false; break; }
+            foreach (int t in tiles) if (Family(t) != fam) { pure = false; break; }   // a Mixed Blessing chow is never Pure
+            r.Pure = pure;
 
-            // Pure (the flush): every tile in the tray shares the meld's suit, with at least one more waiting beside the meld.
-            c.pure = waiting >= 1 && Tray.Count + 1 >= 3;
-            foreach (int t in Tray) if (Family(t) != fam) { c.pure = false; break; }
-            if (c.pure)
+            void Step(string src, int joker, string label, int kindOfStep) =>
+                r.Steps.Add(new ScoreStep { Source = src, JokerIndex = joker, Label = label, Kind = kindOfStep, Chips = chips, Mult = mult });
+
+            Step(MeldNames[(int)c.meld], -1, chips + " x " + Fmt(mult), 3);
+            if (c.meld == Meld.Pair && (Guardian == Guardian.Miser || Guardian == Guardian.JadeEmperor))
+            { chips /= 2; Step(Def(Guardian).Name, -1, "Chips halved", 0); }
+            if (pure) { mult *= 2; Step("Pure", -1, "x2 Mult", 2); }
+
+            for (int j = 0; j < Jokers.Count; j++)
             {
-                bool brush = Has(CharmId.PuristsBrush);
-                mult *= brush ? 3 : 2;
-                if (brush) c.triggers.Add("Purist's Brush");
+                var jk = Jokers[j];
+                switch (jk.Id)
+                {
+                    case JokerId.BambooGrove: if (fam == 1) { chips += 40; Step(jk.Def.Name, j, "+40 Chips", 0); } break;
+                    case JokerId.FullMoon: if (fam == 0) { mult += 4; Step(jk.Def.Name, j, "+4 Mult", 1); } break;
+                    case JokerId.TenThousand: if (fam == 2) { chips += 20; mult += 2; Step(jk.Def.Name, j, "+20 Chips +2 Mult", 1); } break;
+                    case JokerId.TwinPines: if (c.meld == Meld.Pair) { chips += 30; Step(jk.Def.Name, j, "+30 Chips", 0); } break;
+                    case JokerId.LuckySevens: if (any7) { chips += 77; Step(jk.Def.Name, j, "+77 Chips", 0); } break;
+                    case JokerId.Abacus: if (MeldsThisRound > 0) { chips += 6 * MeldsThisRound; Step(jk.Def.Name, j, "+" + 6 * MeldsThisRound + " Chips", 0); } break;
+                    case JokerId.Lantern: { int empty = Capacity - waiting; if (empty > 0) { mult += empty; Step(jk.Def.Name, j, "+" + empty + " Mult", 1); } } break;
+                    case JokerId.Gambler: if (waiting > 0) { mult += waiting; Step(jk.Def.Name, j, "+" + waiting + " Mult", 1); } break;
+                    case JokerId.FourWinds: if (suit == Suit.Wind) { mult += 8; Step(jk.Def.Name, j, "+8 Mult", 1); } break;
+                    case JokerId.Chowhound: if (c.meld == Meld.Chow) { mult *= 2; Step(jk.Def.Name, j, "x2 Mult", 2); } break;
+                    case JokerId.CleanSweep: if (waiting == 0) { mult *= 2; Step(jk.Def.Name, j, "x2 Mult", 2); } break;
+                    case JokerId.PaperTiger: if (jk.Counter > 0) { mult += jk.Counter; Step(jk.Def.Name, j, "+" + jk.Counter + " Mult", 1); } break;
+                    case JokerId.HungryGhost: if (jk.Counter > 0) { chips += 5 * jk.Counter; Step(jk.Def.Name, j, "+" + 5 * jk.Counter + " Chips", 0); } break;
+                    case JokerId.DragonsEye: if (suit == Suit.Dragon) { mult *= 3; Step(jk.Def.Name, j, "x3 Mult", 2); } break;
+                    case JokerId.Pressure: if (Tray.Count == Capacity - 1) { mult *= 3; Step(jk.Def.Name, j, "x3 Mult", 2); } break;
+                    case JokerId.PuristsBrush: if (pure) { mult *= 1.5f; Step(jk.Def.Name, j, "x1.5 Mult", 2); } break;
+                    case JokerId.EmperorsSeal: { float x = 1.5f + 0.5f * GuardiansBeaten; mult *= x; Step(jk.Def.Name, j, "x" + Fmt(x) + " Mult", 2); } break;
+                }
             }
 
-            int chain = Chain + (Has(CharmId.Momentum) ? 2 : 1);
-            if (Guardian != Guardian.StoneFace) mult *= chain;
-
-            c.chips = chips;
-            c.mult = mult;
-            c.gain = (long)Math.Round(chips * mult);
+            int chain = Chain + (Has(JokerId.Momentum) ? 2 : 1);
+            if (Guardian == Guardian.StoneFace) chain = 1;
+            if (chain >= 2) { mult *= chain; Step("Chain", -1, "x" + chain + " Mult", 2); }
+            r.Chain = chain;
+            r.Chips = chips;
+            r.Mult = mult;
+            r.Gained = (long)Math.Round(chips * mult);
+            if (MeldsThisRound == 0 && Has(JokerId.EchoChamber))
+            {
+                r.Echo = true;
+                r.Gained *= 2;
+                r.Steps.Add(new ScoreStep { Source = "Echo Chamber", JokerIndex = IndexOf(JokerId.EchoChamber), Label = "Scores twice!", Kind = 3, Chips = chips, Mult = mult });
+            }
+            return r;
         }
+
+        int IndexOf(JokerId id) { for (int i = 0; i < Jokers.Count; i++) if (Jokers[i].Id == id) return i; return -1; }
 
         public PickResult Pick(int tile)
         {
-            var r = new PickResult();
-            if (Over || RoundComplete || tile < 0 || !Board.IsPickable(tile)) return r;
-            r.Ok = true;
+            if (Over || RoundComplete || tile < 0 || !Board.IsPickable(tile)) return new PickResult();
             int kind = Board.Kinds[tile];
-            r.Kind = kind;
             Board.Present[tile] = false;
 
             Candidate best = null;
-            foreach (var c in Candidates(kind))
-                if (best == null || c.gain > best.gain || (c.gain == best.gain && c.meld > best.meld)) best = c;
+            foreach (var c in FindMelds(kind, true))
+                if (best == null || c.score.Gained > best.score.Gained || (c.score.Gained == best.score.Gained && c.meld > best.meld)) best = c;
 
             if (best == null)
             {
+                var miss = new PickResult { Ok = true, Kind = kind };
                 Tray.Add(kind);
-                r.Slot = Tray.Count - 1;
+                miss.Slot = Tray.Count - 1;
                 Chain = 0;
-                if (Tray.Count >= Capacity) { r.TrayFull = true; Over = true; }
-                else if (Board.Remaining == 0) { r.BoardOut = true; Over = true; }
-                return r;
+                if (Tray.Count >= Capacity) { miss.TrayFull = true; Over = true; }
+                else if (Board.Remaining == 0) { miss.BoardOut = true; Over = true; }
+                return miss;
             }
 
+            var r = best.score;
+            r.Ok = true;
+            r.Kind = kind;
             r.Matched = true;
-            r.Meld = best.meld;
             r.Consumed.AddRange(best.slots);
             r.Consumed.Sort();
             r.Slot = r.Consumed[0];
-            r.Pure = best.pure;
-            r.Chips = best.chips;
-            r.Mult = best.mult;
-            r.Gained = best.gain;
-            r.Triggers.AddRange(best.triggers);
-            Chain += Has(CharmId.Momentum) ? 2 : 1;
-            r.Chain = Guardian == Guardian.StoneFace ? 1 : Chain;
+            Chain += Has(JokerId.Momentum) ? 2 : 1;
             for (int i = r.Consumed.Count - 1; i >= 0; i--) Tray.RemoveAt(r.Consumed[i]);
             MeldsThisRound++;
+            // scaling Jokers grow after they've fired
+            foreach (var j in Jokers)
+            {
+                if (j.Id == JokerId.PaperTiger && r.Meld == Meld.Chow) j.Counter++;
+                if (j.Id == JokerId.HungryGhost && r.Meld == Meld.Pair) j.Counter++;
+            }
             Score += r.Gained;
             TotalScore += r.Gained;
             if (r.Gained > BestMeld) { BestMeld = r.Gained; BestMeldName = (r.Pure ? "Pure " : "") + MeldNames[(int)r.Meld]; }
@@ -361,34 +451,115 @@ namespace Mahjong
             if (Score >= Target)
             {
                 r.RoundWon = true; RoundComplete = true;
+                if (Guardian != Guardian.None) GuardiansBeaten++;
                 if (Round >= TotalRounds) { r.RunWon = true; Over = true; }
             }
             else if (Board.Remaining == 0) { r.BoardOut = true; Over = true; }
             return r;
         }
 
-        // ---------------- rewards ----------------
-        /// <summary>Three offers: mostly Charms the player doesn't own (Jade Rack may repeat), plus a Scroll that levels a meld.</summary>
-        public List<Reward> Offers()
+        // ---------------- economy + shop ----------------
+        /// <summary>Gold for a won hand: base (Guardians pay more), interest ($1 per $5 held, max $5), Golden Toads.</summary>
+        public List<(string label, int amount)> CashOut()
         {
-            var pool = new List<CharmId>();
-            foreach (var d in AllCharms) if (d.Stackable || !Has(d.Id)) pool.Add(d.Id);
-            DealGenerator.Shuffle(pool, rng);
-            var offers = new List<Reward>();
-            for (int i = 0; i < 2 && i < pool.Count; i++) offers.Add(new Reward { Charm = pool[i] });
+            var lines = new List<(string, int)>();
+            lines.Add((Guardian != Guardian.None ? "Guardian beaten" : "Hand won", Guardian != Guardian.None ? 5 : 3));
+            int interest = Math.Min(5, Gold / 5);
+            if (interest > 0) lines.Add(("Interest", interest));
+            int toads = Count(JokerId.GoldenToad);
+            if (toads > 0) lines.Add(("Golden Toad", 3 * toads));
+            foreach (var l in lines) Gold += l.Item2;
+            RerollCost = 2;
+            RollShop();
+            return lines;
+        }
+
+        /// <summary>Two Jokers (weighted by rarity, not already owned unless stackable) and one Scroll.</summary>
+        public void RollShop()
+        {
+            Shop.Clear();
+            var taken = new HashSet<JokerId>();
+            for (int i = 0; i < 2; i++)
+            {
+                var pick = RandomJoker(taken);
+                if (pick.HasValue) { taken.Add(pick.Value); Shop.Add(new ShopItem { Joker = pick.Value }); }
+            }
             var melds = new List<Meld> { Meld.Pair, Meld.Chow, Meld.Chow, Meld.Gale, Meld.Court };   // Chow scrolls are commoner
-            offers.Add(new Reward { IsScroll = true, Meld = melds[rng.Next(melds.Count)] });
-            DealGenerator.Shuffle(offers, rng);
-            return offers;
+            Shop.Add(new ShopItem { IsScroll = true, Meld = melds[rng.Next(melds.Count)] });
         }
 
-        public bool CanTakeCharm => Charms.Count < MaxCharms;
-
-        public void Take(Reward r)
+        JokerId? RandomJoker(HashSet<JokerId> exclude)
         {
-            if (r.IsScroll) { MeldLevel[(int)r.Meld]++; return; }
-            if (CanTakeCharm) Charms.Add(r.Charm);
-            else Charms[0] = r.Charm;   // full: replaces the oldest
+            int roll = rng.Next(100);
+            Rarity want = roll < 60 ? Rarity.Common : roll < 90 ? Rarity.Uncommon : Rarity.Rare;
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                var pool = new List<JokerId>();
+                foreach (var d in AllJokers)
+                    if (d.Rarity == want && !exclude.Contains(d.Id) && (d.Stackable || !Has(d.Id))) pool.Add(d.Id);
+                if (pool.Count > 0) return pool[rng.Next(pool.Count)];
+                want = (Rarity)(((int)want + 1) % 3);
+            }
+            return null;
         }
+
+        public bool CanReroll => Gold >= RerollCost;
+
+        public bool Reroll()
+        {
+            if (!CanReroll) return false;
+            Gold -= RerollCost;
+            RerollCost++;
+            RollShop();
+            return true;
+        }
+
+        public bool JokerSlotFree => Jokers.Count < MaxJokers;
+
+        /// <summary>Buy a shop item. Returns null on success, or why not.</summary>
+        public string Buy(int index)
+        {
+            if (index < 0 || index >= Shop.Count || Shop[index].Sold) return "Sold out";
+            var item = Shop[index];
+            if (Gold < item.Price) return "Not enough gold";
+            if (!item.IsScroll && !JokerSlotFree) return "Joker slots full: sell one first";
+            Gold -= item.Price;
+            item.Sold = true;
+            if (item.IsScroll) MeldLevel[(int)item.Meld]++;
+            else Jokers.Add(new Joker { Id = item.Joker });
+            return null;
+        }
+
+        public void Sell(int index)
+        {
+            if (index < 0 || index >= Jokers.Count) return;
+            Gold += Jokers[index].SellValue;
+            Jokers.RemoveAt(index);
+        }
+
+        /// <summary>Move a Joker one slot left (-1) or right (+1). Order matters: Jokers fire left to right.</summary>
+        public int Move(int index, int dir)
+        {
+            int to = index + dir;
+            if (index < 0 || index >= Jokers.Count || to < 0 || to >= Jokers.Count) return index;
+            var j = Jokers[index]; Jokers[index] = Jokers[to]; Jokers[to] = j;
+            return to;
+        }
+
+        /// <summary>A scaling Joker's current bonus, for its card (empty for the rest).</summary>
+        public string JokerValue(Joker j)
+        {
+            switch (j.Id)
+            {
+                case JokerId.PaperTiger: return "+" + j.Counter + " Mult";
+                case JokerId.HungryGhost: return "+" + 5 * j.Counter + " Chips";
+                case JokerId.EmperorsSeal: return "x" + Fmt(1.5f + 0.5f * GuardiansBeaten) + " Mult";
+                default: return "";
+            }
+        }
+
+        // automation / tests
+        public void GiveGold(int amount) => Gold += amount;
+        public void GiveJoker(JokerId id) { if (JokerSlotFree) Jokers.Add(new Joker { Id = id }); }
     }
 }

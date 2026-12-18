@@ -23,6 +23,7 @@ namespace Mahjong
 
         GameState state;
         LevelConfig level;
+        public readonly ComboScorer scorer = new ComboScorer();
         Vector3[] boardPos;
         Vector2 contentMin, contentMax;
         int lastW, lastH;
@@ -150,6 +151,8 @@ namespace Mahjong
             CancelInvoke();
             level = LevelDatabase.Get(number);
             state = new GameState(level, level.Seed);
+            scorer.Reset();
+            ui.SetScore(scorer.Score, scorer.Mult);
             selected = wildFirst = bombCenter = -1;
             hintA = hintB = slideA = slideB = -1;
             combo = 0; lastMatchAt = -10f;
@@ -329,7 +332,7 @@ namespace Mahjong
             {
                 int a = selected; selected = -1;
                 slideA = a; slideB = i;
-                if (Apply(state.Match(a, i), null)) OnMatched((boardPos[a] + boardPos[i]) / 2f);
+                if (Apply(state.Match(a, i), null, manual: true)) OnMatched((boardPos[a] + boardPos[i]) / 2f);
                 slideA = slideB = -1;
             }
             else { selected = i; AudioManager.Play(Sfx.Tap, 0.06f); Refresh(); }
@@ -357,6 +360,8 @@ namespace Mahjong
             if (armed != null) CancelArmed();
             if (state.Hints <= 0) { ui.Toast("No hints left on this level."); AudioManager.Play(Sfx.Blocked); return; }
             if (!state.UseHint(out int a, out int b)) { ui.Toast("No free pairs. Try an ability, shuffle or undo."); return; }
+            scorer.BreakStreak();
+            ui.SetScore(scorer.Score, scorer.Mult);
             hintA = a; hintB = b; selected = -1;
             views[a].Pop(); views[b].Pop();
             AudioManager.Play(Sfx.Hint, 0f);
@@ -367,9 +372,19 @@ namespace Mahjong
 
         void ClearHint() { hintA = hintB = -1; if (InLevel && state != null) Refresh(); }
 
-        bool Apply(ActionResult r, Vector3? blastAt)
+        bool Apply(ActionResult r, Vector3? blastAt, bool manual = false, bool isShuffle = false)
         {
             if (!r.Ok) { ui.Toast(r.Message); Refresh(); return false; }
+            if (isShuffle) scorer.BreakStreak();
+            else if (manual && r.Removed.Count >= 2)
+                scorer.OnManualMatch(state.Board.Kinds[r.Removed[0]], state.Board.Kinds[r.Removed[1]]);
+            else if (!manual && r.Removed.Count > 0)
+            {
+                var kinds = new List<int>();
+                foreach (int t in r.Removed) kinds.Add(state.Board.Kinds[t]);
+                scorer.OnAbilityMatch(kinds);
+            }
+            ui.SetScore(scorer.Score, scorer.Mult);
             if (blastAt.HasValue) StartCoroutine(BlastFx(blastAt.Value, r.Removed.Count));
             int sparks = r.Removed.Count > 6 ? 2 : 6;
             foreach (int t in r.Removed) StartCoroutine(SparkFx(boardPos[t], sparks));
@@ -437,7 +452,7 @@ namespace Mahjong
             if (state != null && InLevel) Refresh();
         }
 
-        public void UseShuffle() { if (InLevel && !finished) { ui.HidePanel(); CancelArmed(); if (Apply(state.Shuffle(), null)) AudioManager.Play(Sfx.Shuffle); } }
+        public void UseShuffle() { if (InLevel && !finished) { ui.HidePanel(); CancelArmed(); if (Apply(state.Shuffle(), null, isShuffle: true)) AudioManager.Play(Sfx.Shuffle); } }
         public void UseUndo() { if (InLevel && !finished) { ui.HidePanel(); CancelArmed(); if (Apply(state.Undo(), null)) AudioManager.Play(Sfx.Undo); } }
 
         // ---------------- end states ----------------

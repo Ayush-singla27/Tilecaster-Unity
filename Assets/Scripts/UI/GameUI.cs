@@ -24,7 +24,7 @@ namespace Mahjong
         RectTransform safe, hud, levelSelect, mainMenu, panel, toast, banner, scrollContent;
         ScrollRect scroll;
         Text menuPlayText, menuStarsText, levelsStarsText;
-        Text levelText, movesText, toastText, bannerText, goalText;
+        Text levelText, movesText, toastText, bannerText, goalText, scoreText;
         RectTransform goal;
         readonly Image[] goalStars = new Image[3];
         Image barFill, bannerIcon, bannerBg;
@@ -113,6 +113,7 @@ namespace Mahjong
             levelText = Label(top, "L E V E L  1", TileArt.CinzelSemi, 11, Gold, V(0.5f, 1), V(0, -17), V(220, 16));
             movesText = Label(top, "", TileArt.CinzelBold, 28, Ivory, V(0.5f, 0.5f), V(0, 1), V(240, 36));
             var track = Rect("Track", top, V(0.5f, 0), V(0.5f, 0), V(0.5f, 0.5f), V(0, 13), V(150, 5));
+            scoreText = Label(hud, "", TileArt.CinzelBold, 18, Gold, V(0, 1), V(96, -72), V(180, 24));
             Img(track, "bar_track", Color.white, true);
             var fill = Rect("Fill", track, V(0, 0), V(0, 1), V(0, 0.5f), Vector2.zero, V(60, 0));
             barFill = Img(fill, "bar_fill", Color.white, true);
@@ -244,6 +245,12 @@ namespace Mahjong
             hintCount.text = n.ToString();
             hintChip.SetActive(n > 0);
             hintImg.color = n > 0 ? Color.white : new Color(1, 1, 1, 0.4f);
+        }
+
+        /// <summary>Demo roguelike-mode HUD: Chips x Mult combo score (see ComboScorer).</summary>
+        public void SetScore(long score, float mult)
+        {
+            if (scoreText != null) scoreText.text = "SCORE " + score + "  \u00d7" + mult.ToString("0.0");
         }
 
         /// <summary>Floating "Combo xN" text at a screen position.</summary>

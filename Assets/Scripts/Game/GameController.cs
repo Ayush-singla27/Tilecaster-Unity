@@ -42,6 +42,7 @@ namespace Mahjong
         void Awake()
         {
             Application.targetFrameRate = 60;
+            Screen.orientation = ScreenOrientation.Portrait;   // Classic is portrait; Rogue Run switches to landscape itself
             Application.runInBackground = true;
             cam = Camera.main;
             if (cam == null) cam = new GameObject("Main Camera", typeof(Camera)) { tag = "MainCamera" }.GetComponent<Camera>();

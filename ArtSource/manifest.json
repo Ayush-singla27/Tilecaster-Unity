@@ -1037,6 +1037,556 @@
     90,
     90
    ]
+  },
+  {
+   "name": "run/glow",
+   "ppu": 200,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "run/shade_top",
+   "ppu": 200,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "run/shade_bottom",
+   "ppu": 200,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "run/panel_ink",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    66,
+    66,
+    66,
+    66
+   ]
+  },
+  {
+   "name": "run/panel_lacquer",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    66,
+    66,
+    66,
+    66
+   ]
+  },
+  {
+   "name": "run/inset",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    42,
+    42,
+    42,
+    42
+   ]
+  },
+  {
+   "name": "run/rack",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    78,
+    78,
+    78,
+    78
+   ]
+  },
+  {
+   "name": "run/slot",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    36,
+    36,
+    36,
+    36
+   ]
+  },
+  {
+   "name": "run/slot_danger",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    48,
+    48,
+    48,
+    48
+   ]
+  },
+  {
+   "name": "run/pill_chips",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    42,
+    42,
+    42,
+    42
+   ]
+  },
+  {
+   "name": "run/pill_mult",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    42,
+    42,
+    42,
+    42
+   ]
+  },
+  {
+   "name": "run/pill_gold",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    42,
+    42,
+    42,
+    42
+   ]
+  },
+  {
+   "name": "run/pill_dark",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    42,
+    42,
+    42,
+    42
+   ]
+  },
+  {
+   "name": "run/btn_gold",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    54,
+    54,
+    54,
+    60
+   ]
+  },
+  {
+   "name": "run/btn_red",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    54,
+    54,
+    54,
+    60
+   ]
+  },
+  {
+   "name": "run/btn_jade",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    54,
+    54,
+    54,
+    60
+   ]
+  },
+  {
+   "name": "run/btn_ink",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    54,
+    54,
+    54,
+    60
+   ]
+  },
+  {
+   "name": "run/btn_blue",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    54,
+    54,
+    54,
+    60
+   ]
+  },
+  {
+   "name": "run/card_common",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    48,
+    48,
+    48,
+    48
+   ]
+  },
+  {
+   "name": "run/card_uncommon",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    48,
+    48,
+    48,
+    48
+   ]
+  },
+  {
+   "name": "run/card_rare",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    48,
+    48,
+    48,
+    48
+   ]
+  },
+  {
+   "name": "run/card_scroll",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    48,
+    48,
+    48,
+    48
+   ]
+  },
+  {
+   "name": "run/card_talisman",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    48,
+    48,
+    48,
+    48
+   ]
+  },
+  {
+   "name": "run/card_empty",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    48,
+    48,
+    48,
+    48
+   ]
+  },
+  {
+   "name": "run/card_select",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    78,
+    78,
+    78,
+    78
+   ]
+  },
+  {
+   "name": "run/sheen_foil",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "run/sheen_holo",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "run/sheen_poly",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "run/medal",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "run/gem",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "run/tag",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    24,
+    24,
+    24,
+    24
+   ]
+  },
+  {
+   "name": "run/dot",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "run/seal",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "run/seal_empty",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "run/seal_glow",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "run/icon_bomb",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "run/icon_seek",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "run/icon_brush",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "run/icon_seal",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "run/icon_coin",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "run/icon_discard",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "run/icon_draw",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "run/bar_track",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    21,
+    21,
+    21,
+    21
+   ]
+  },
+  {
+   "name": "run/bar_fill",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    21,
+    21,
+    21,
+    21
+   ]
+  },
+  {
+   "name": "run/bar_fill_done",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    21,
+    21,
+    21,
+    21
+   ]
+  },
+  {
+   "name": "run/bubble",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "border": [
+    48,
+    48,
+    48,
+    48
+   ]
+  },
+  {
+   "name": "run/bubble_tail",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
   }
  ]
 }

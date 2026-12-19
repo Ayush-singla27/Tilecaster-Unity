@@ -13,10 +13,21 @@ namespace Mahjong
         DragonsEye, Pressure, PuristsBrush, MixedBlessing, EchoChamber, EmperorsSeal,
         // synergy bridges (v0.5)
         Packrat, Drummer, SteadyRhythm, Jeweler, Firekeeper, Alchemist, Midas, Prospector, FireworkShow, Recycler, FengShui, InkStone, LuckyCat, AncestralShrine,
+        // tempo + discard (v0.6)
+        PatientMonk, ThirdHand, Scavenger, BurningIncense, Thrifty, LastGasp,
     }
+
+    /// <summary>Joker editions (Balatro): Foil +50 Chips, Holographic +10 Mult, Polychrome x1.5 Mult, always on.</summary>
+    public enum Edition { None, Foil, Holo, Poly }
 
     /// <summary>Enchanted tiles (Balatro's enhanced cards): Jade +25 Chips, Ember +3 Mult, Gold +$1 when scored.</summary>
     public enum Enh { None, Jade, Ember, Gold }
+
+    /// <summary>A rack slot. Special slots enchant a tile that comes to rest in them (same values as Enh).</summary>
+    public enum SlotKind { Plain, Jade, Ember, Gold }
+
+    /// <summary>Rack upgrades sold in the Tea House.</summary>
+    public enum RackUp { AddSlot, Jade, Ember, Gold }
 
     /// <summary>One-use consumables (the classic mode's abilities, reborn). Two slots.</summary>
     public enum Talisman { Firecracker, Seeker, EmberBrush, JadeSeal, GoldenTouch }
@@ -27,7 +38,7 @@ namespace Mahjong
     public enum Meld { Pair, Chow, Gale, Court }
 
     /// <summary>Boss of the third hand of every Wind.</summary>
-    public enum Guardian { None, NarrowGate, Miser, StoneFace, JadeEmperor }
+    public enum Guardian { None, NarrowGate, Miser, StoneFace, JadeEmperor, Hourglass, Hermit }
 
     public class JokerDef
     {
@@ -45,8 +56,9 @@ namespace Mahjong
     {
         public JokerId Id;
         public int Counter;
+        public Edition Edition;
         public JokerDef Def => RunState.Def(Id);
-        public int SellValue => Math.Max(1, Def.Price / 2);
+        public int SellValue => Math.Max(1, (Def.Price + RunState.EditionPrice(Edition)) / 2);
     }
 
     public class GuardianDef
@@ -59,12 +71,14 @@ namespace Mahjong
     /// <summary>Something for sale in the shop: a Joker, or a Scroll that levels up a meld.</summary>
     public class ShopItem
     {
-        public bool IsScroll, IsTalisman;
+        public bool IsScroll, IsTalisman, IsRack;
+        public RackUp Rack;
+        public Edition Edition;
         public JokerId Joker;
         public Meld Meld;
         public Talisman Talisman;
         public bool Sold;
-        public int Price => IsScroll || IsTalisman ? 3 : RunState.Def(Joker).Price;
+        public int Price => IsRack ? (Rack == RackUp.AddSlot ? 7 : 5) : IsScroll || IsTalisman ? 3 : RunState.Def(Joker).Price + RunState.EditionPrice(Edition);
     }
 
     /// <summary>One step of the scoring sequence (Balatro-style): who fired, what it did, chips/mult after it.</summary>
@@ -97,7 +111,7 @@ namespace Mahjong
         public Enh Enh;                                        // enchantment of the picked tile
         public int GoldEarned;                                 // Gold tiles, Lucky Cat
         public readonly List<int> Enchanted = new List<int>(); // board tiles Alchemist enchanted
-        public bool CapacityChanged, RhythmSaved;
+        public bool CapacityChanged, RhythmSaved, OutOfDraws, SlotEnchanted;
         public readonly List<string> Notes = new List<string>(); // "Ink Stone: Chow lv3", "Drummer +1"
     }
 
@@ -158,6 +172,13 @@ namespace Mahjong
             new JokerDef(JokerId.InkStone, Rarity.Rare, "Ink Stone", "Pure melds level up that meld", "Every stroke, a little wiser.", tags: "PURE"),
             new JokerDef(JokerId.LuckyCat, Rarity.Uncommon, "Lucky Cat", "Pairs give $1", "Waves at you. Pays you.", tags: "PAIR · GOLD"),
             new JokerDef(JokerId.AncestralShrine, Rarity.Common, "Ancestral Shrine", "+15 Chips per Wind or Dragon in the meld", "The ancestors are watching. And scoring.", tags: "HONOR"),
+
+            new JokerDef(JokerId.PatientMonk, Rarity.Uncommon, "Patient Monk", "+3 Mult per discard left", "The tile you don't throw is the tile that wins.", tags: "DISCARD"),
+            new JokerDef(JokerId.ThirdHand, Rarity.Uncommon, "Third Hand", "+4 draws every hand", "Where did it come from? Don't ask.", tags: "TEMPO"),
+            new JokerDef(JokerId.Scavenger, Rarity.Common, "Scavenger", "Discarding a tile gives $1", "One tile's trash...", tags: "DISCARD · GOLD"),
+            new JokerDef(JokerId.BurningIncense, Rarity.Common, "Burning Incense", "+3 Chips for every tile discarded this run", "Sweet smoke, sweeter numbers.", scaling: true, tags: "DISCARD"),
+            new JokerDef(JokerId.Thrifty, Rarity.Common, "Thrifty", "Unused draws pay double", "A penny saved is a pick unspent.", tags: "TEMPO · GOLD"),
+            new JokerDef(JokerId.LastGasp, Rarity.Rare, "Last Gasp", "x3 Mult on your last 3 draws", "Clutch. Pure clutch.", tags: "TEMPO"),
         };
 
         public static readonly GuardianDef[] AllGuardians =
@@ -167,13 +188,15 @@ namespace Mahjong
             new GuardianDef(Guardian.Miser, "The Miser", "Pairs score half Chips", "Pairs? How common. Half price."),
             new GuardianDef(Guardian.StoneFace, "Stone Face", "Chains don't multiply", "..."),
             new GuardianDef(Guardian.JadeEmperor, "The Jade Emperor", "One fewer slot, pairs half Chips", "You've come far, little tile. No further."),
+            new GuardianDef(Guardian.Hourglass, "The Hourglass", "A third fewer draws", "Tick. Tock. Choose quickly."),
+            new GuardianDef(Guardian.Hermit, "The Hermit", "No discards", "What you take, you keep."),
         };
 
         public const int MaxTalismans = 2;
         public static readonly string[] TalismanNames = { "Firecracker", "Seeker", "Ember Brush", "Jade Seal", "Golden Touch" };
         public static readonly string[] TalismanDescs =
         {
-            "Blow up one tile in your tray", "Pick any tile, even a buried one", "Every tile in your tray becomes Ember",
+            "Blow up a board tile and every tile touching it", "Pick any tile, even a buried one", "Every tile in your tray becomes Ember",
             "3 free board tiles become Jade", "2 free board tiles become Gold",
         };
         public static readonly string[] EnhNames = { "", "Jade", "Ember", "Gold" };
@@ -197,11 +220,25 @@ namespace Mahjong
         public int GuardiansBeaten { get; private set; }
         public int Gold { get; private set; } = StartGold;
         public readonly List<int> Tray = new List<int>();
+        /// <summary>The rack: one entry per base slot, left to right. Upgrades add slots or make them special.</summary>
+        public readonly List<SlotKind> Rack = new List<SlotKind> { SlotKind.Plain, SlotKind.Plain, SlotKind.Plain, SlotKind.Plain, SlotKind.Plain };
+        public const int MaxRack = 8;
+        public static readonly string[] RackUpNames = { "Extra Slot", "Jade Slot", "Ember Slot", "Gold Slot" };
+        public static readonly string[] RackUpDescs =
+        {
+            "+1 rack slot for the rest of the run", "Tiles that rest here turn Jade (+25 Chips)",
+            "Tiles that rest here turn Ember (+3 Mult)", "Tiles that rest here turn Gold (+$1)",
+        };
         public readonly List<Enh> TrayEnh = new List<Enh>();
         public Enh[] BoardEnh { get; private set; } = new Enh[0];
         public readonly List<Talisman> Talismans = new List<Talisman>();
         public int TalismansUsed { get; private set; }
         int bonusSlots;
+        public int Draws { get; private set; }
+        public int DrawsPerHand { get; private set; }
+        public int Discards { get; private set; }
+        public int DiscardsPerHand => Guardian == Guardian.Hermit ? 0 : 3;
+        public int DiscardedThisRun { get; private set; }
         bool rhythmUsed;
         public readonly List<Joker> Jokers = new List<Joker>();
         public readonly int[] MeldLevel = { 1, 1, 1, 1 };
@@ -216,8 +253,9 @@ namespace Mahjong
         public RunState(int seed)
         {
             rng = new Random(seed);
-            guardianOrder = new List<Guardian> { Guardian.NarrowGate, Guardian.Miser, Guardian.StoneFace };
+            guardianOrder = new List<Guardian> { Guardian.NarrowGate, Guardian.Miser, Guardian.StoneFace, Guardian.Hourglass, Guardian.Hermit };
             DealGenerator.Shuffle(guardianOrder, rng);
+            guardianOrder.RemoveRange(3, guardianOrder.Count - 3);
             guardianOrder.Add(Guardian.JadeEmperor);
             Talismans.Add((Talisman)rng.Next(5));   // one to start with, to learn on
         }
@@ -230,11 +268,14 @@ namespace Mahjong
         {
             get
             {
-                int c = BaseSlots + Count(JokerId.JadeRack) + bonusSlots;
+                int c = Rack.Count + Count(JokerId.JadeRack) + bonusSlots;
                 if (Guardian == Guardian.NarrowGate || Guardian == Guardian.JadeEmperor) c--;
                 return c;
             }
         }
+
+        /// <summary>What kind of slot index i is (slots past the upgraded rack are plain).</summary>
+        public SlotKind SlotAt(int i) => i >= 0 && i < Rack.Count ? Rack[i] : SlotKind.Plain;
 
         public bool Has(JokerId id) { foreach (var j in Jokers) if (j.Id == id) return true; return false; }
         public int Count(JokerId id) { int n = 0; foreach (var j in Jokers) if (j.Id == id) n++; return n; }
@@ -248,10 +289,10 @@ namespace Mahjong
 
         public static double TargetFactor(int round) => TargetFactors[Math.Min(round, TargetFactors.Length) - 1] * Math.Pow(1.45, Math.Max(0, round - TargetFactors.Length));
 
-        // Geometric like Balatro's antes (~x1.45 per hand), tuned with bots: careful play without Jokers clears about
-        // 1.05x the board's pair chips, so it wins the first two hands and stalls by the South Wind; a bot that shops
-        // sensibly wins ~15% of runs. Jokers, Scrolls and smart hoarding carry a human further.
-        static readonly double[] TargetFactors = { 0.55, 0.75, 0.9, 1.25, 1.9, 2.8, 4.2, 6.2, 9, 13, 19, 27 };
+        // v0.6 (limited draws): a careful bot without Jokers scores ~0.6 board-chip units per hand, so these targets let
+        // it win hand 1-2, flip a coin on the first Guardian, and stall in the South Wind; Guardians sit a little lower
+        // because their rule already bites. PROVISIONAL: re-verify with the shopping bot once the Mac is back.
+        static readonly double[] TargetFactors = { 0.43, 0.6, 0.6, 0.85, 1.25, 1.15, 1.8, 2.5, 2.8, 3.8, 5.5, 4.2 };
 
         public void StartRound(int round)
         {
@@ -265,6 +306,9 @@ namespace Mahjong
             Tray.Clear(); TrayEnh.Clear();
             Score = 0; Chain = 0; MeldsThisRound = 0;
             bonusSlots = 0; rhythmUsed = false;
+            DrawsPerHand = DrawsFor(Board.Count, Guardian) + 4 * Count(JokerId.ThirdHand);
+            Draws = DrawsPerHand;
+            Discards = DiscardsPerHand;
             RoundComplete = false;
             // enchanted tiles: a few per board, more as the run goes on
             BoardEnh = new Enh[Board.Count];
@@ -323,6 +367,22 @@ namespace Mahjong
         }
 
         static long RoundTo(long v, long step) => (v + step / 2) / step * step;
+
+        /// <summary>
+        /// Draws per hand (Balatro's hands): about 45% of the board's tiles, so a hand can't be won by clearing
+        /// everything and every pick has to count. The Hourglass takes a third away.
+        /// </summary>
+        public static int DrawsFor(int tiles, Guardian g)
+        {
+            int d = (int)Math.Round(tiles * DrawFraction);
+            if (g == Guardian.Hourglass) d = d * 2 / 3;
+            return Math.Max(8, d);
+        }
+        public static double DrawFraction = 0.5;
+
+        public static int EditionPrice(Edition e) => e == Edition.Foil ? 2 : e == Edition.Holo ? 3 : e == Edition.Poly ? 5 : 0;
+        public static readonly string[] EditionNames = { "", "Foil", "Holographic", "Polychrome" };
+        public static readonly string[] EditionDescs = { "", "+50 Chips", "+10 Mult", "x1.5 Mult" };
 
         /// <summary>Chip value of one tile: number tiles = rank, Winds = 10, Dragons = 15.</summary>
         public static int TileValue(int kind)
@@ -485,7 +545,14 @@ namespace Mahjong
                             if (honors > 0) { chips += 15 * honors; Step(jk.Def.Name, j, "+" + 15 * honors + " Chips", 0); }
                         }
                         break;
+                    case JokerId.PatientMonk: if (Discards > 0) { mult += 3 * Discards; Step(jk.Def.Name, j, "+" + 3 * Discards + " Mult", 1); } break;
+                    case JokerId.BurningIncense: if (DiscardedThisRun > 0) { chips += 3 * DiscardedThisRun; Step(jk.Def.Name, j, "+" + 3 * DiscardedThisRun + " Chips", 0); } break;
+                    case JokerId.LastGasp: if (Draws <= 2) { mult *= 3; Step(jk.Def.Name, j, "x3 Mult", 2); } break;
                 }
+                // editions fire with their Joker, every time
+                if (jk.Edition == Edition.Foil) { chips += 50; Step("Foil", j, "+50 Chips", 0); }
+                else if (jk.Edition == Edition.Holo) { mult += 10; Step("Holographic", j, "+10 Mult", 1); }
+                else if (jk.Edition == Edition.Poly) { mult *= 1.5f; Step("Polychrome", j, "x1.5 Mult", 2); }
             }
 
             int chain = Chain + (Has(JokerId.Momentum) ? 2 : 1);
@@ -512,10 +579,12 @@ namespace Mahjong
             if (Over || RoundComplete || tile < 0 || tile >= Board.Count || !Board.Present[tile]) return new PickResult();
             bool seek = seekTalisman >= 0 && seekTalisman < Talismans.Count && Talismans[seekTalisman] == Talisman.Seeker;
             if (!seek && !Board.IsPickable(tile)) return new PickResult();
+            if (Draws <= 0) return new PickResult();
             int kind = Board.Kinds[tile];
             Enh enh = BoardEnh[tile];
             BoardEnh[tile] = Enh.None;
             Board.Present[tile] = false;
+            Draws--;
             int talismanGold = 0;
             if (seek) { Talismans.RemoveAt(seekTalisman); talismanGold = TalismanUsed(); }
 
@@ -526,12 +595,15 @@ namespace Mahjong
             if (best == null)
             {
                 var miss = new PickResult { Ok = true, Kind = kind, Enh = enh, GoldEarned = talismanGold };
+                var slotKind = SlotAt(Tray.Count);
+                if (enh == Enh.None && slotKind != SlotKind.Plain) { enh = (Enh)(int)slotKind; miss.Enh = enh; miss.SlotEnchanted = true; }
                 Tray.Add(kind); TrayEnh.Add(enh);
                 miss.Slot = Tray.Count - 1;
                 if (Chain > 0 && Has(JokerId.SteadyRhythm) && !rhythmUsed) { rhythmUsed = true; miss.RhythmSaved = true; }
                 else Chain = 0;
                 if (Tray.Count >= Capacity) { miss.TrayFull = true; Over = true; }
                 else if (Board.Remaining == 0) { miss.BoardOut = true; Over = true; }
+                else if (Draws <= 0) { miss.OutOfDraws = true; Over = true; }
                 return miss;
             }
 
@@ -577,7 +649,20 @@ namespace Mahjong
                 if (Round >= TotalRounds) { r.RunWon = true; Over = true; }
             }
             else if (Board.Remaining == 0) { r.BoardOut = true; Over = true; }
+            else if (Draws <= 0) { r.OutOfDraws = true; Over = true; }
             return r;
+        }
+
+        /// <summary>Throw a tray tile away (Balatro's discard). Returns gold gained (Scavenger), or -1 if not allowed.</summary>
+        public int Discard(int traySlot)
+        {
+            if (Discards <= 0 || traySlot < 0 || traySlot >= Tray.Count || Over || RoundComplete) return -1;
+            Tray.RemoveAt(traySlot); TrayEnh.RemoveAt(traySlot);
+            Discards--;
+            DiscardedThisRun++;
+            int gold = Has(JokerId.Scavenger) ? Count(JokerId.Scavenger) : 0;
+            Gold += gold;
+            return gold;
         }
 
         // ---------------- economy + shop ----------------
@@ -586,6 +671,11 @@ namespace Mahjong
         {
             var lines = new List<(string, int)>();
             lines.Add((Guardian != Guardian.None ? "Guardian beaten" : "Hand won", Guardian != Guardian.None ? 5 : 3));
+            if (Draws > 0)
+            {
+                int pay = Has(JokerId.Thrifty) ? Math.Min(10, Draws) : Math.Min(5, Draws / 2);
+                if (pay > 0) lines.Add(("Unused draws (" + Draws + ")", pay));
+            }
             int interest = Math.Min(5, Gold / 5);
             if (interest > 0) lines.Add(("Interest", interest));
             int toads = Count(JokerId.GoldenToad);
@@ -604,7 +694,7 @@ namespace Mahjong
             for (int i = 0; i < 2; i++)
             {
                 var pick = RandomJoker(taken);
-                if (pick.HasValue) { taken.Add(pick.Value); Shop.Add(new ShopItem { Joker = pick.Value }); }
+                if (pick.HasValue) { taken.Add(pick.Value); Shop.Add(new ShopItem { Joker = pick.Value, Edition = RollEdition() }); }
             }
             if (rng.Next(2) == 0)
             {
@@ -612,6 +702,24 @@ namespace Mahjong
                 Shop.Add(new ShopItem { IsScroll = true, Meld = melds[rng.Next(melds.Count)] });
             }
             else Shop.Add(new ShopItem { IsTalisman = true, Talisman = (Talisman)rng.Next(5) });
+            var ups = new List<RackUp>();
+            if (Rack.Count < MaxRack) ups.Add(RackUp.AddSlot);
+            if (Rack.Contains(SlotKind.Plain)) { ups.Add(RackUp.Jade); ups.Add(RackUp.Ember); ups.Add(RackUp.Gold); }
+            if (ups.Count > 0) Shop.Add(new ShopItem { IsRack = true, Rack = ups[rng.Next(ups.Count)] });
+        }
+
+        /// <summary>Apply a rack upgrade: add a slot at the right end, or make the rightmost plain slot special.</summary>
+        void ApplyRack(RackUp up)
+        {
+            if (up == RackUp.AddSlot) { if (Rack.Count < MaxRack) Rack.Add(SlotKind.Plain); return; }
+            for (int i = Rack.Count - 1; i >= 0; i--)
+                if (Rack[i] == SlotKind.Plain) { Rack[i] = (SlotKind)(int)up; return; }
+        }
+
+        Edition RollEdition()
+        {
+            int roll = rng.Next(100);
+            return roll < 2 ? Edition.Poly : roll < 7 ? Edition.Holo : roll < 15 ? Edition.Foil : Edition.None;
         }
 
         JokerId? RandomJoker(HashSet<JokerId> exclude)
@@ -649,12 +757,13 @@ namespace Mahjong
             var item = Shop[index];
             if (Gold < item.Price) return "Not enough gold";
             if (item.IsTalisman && Talismans.Count >= MaxTalismans) return "Talisman slots full: use one first";
-            if (!item.IsScroll && !item.IsTalisman && !JokerSlotFree) return "Joker slots full: sell one first";
+            if (!item.IsScroll && !item.IsTalisman && !item.IsRack && !JokerSlotFree) return "Joker slots full: sell one first";
             Gold -= item.Price;
             item.Sold = true;
             if (item.IsScroll) MeldLevel[(int)item.Meld]++;
+            else if (item.IsRack) ApplyRack(item.Rack);
             else if (item.IsTalisman) Talismans.Add(item.Talisman);
-            else Jokers.Add(new Joker { Id = item.Joker });
+            else Jokers.Add(new Joker { Id = item.Joker, Edition = item.Edition });
             return null;
         }
 
@@ -685,6 +794,8 @@ namespace Mahjong
                 case JokerId.Drummer: return "+" + j.Counter + " Mult";
                 case JokerId.Midas: return "+" + Gold / 4 + " Mult";
                 case JokerId.FireworkShow: return "+" + 3 * TalismansUsed + " Mult";
+                case JokerId.BurningIncense: return "+" + 3 * DiscardedThisRun + " Chips";
+                case JokerId.PatientMonk: return "+" + 3 * Discards + " Mult";
                 default: return "";
             }
         }
@@ -698,7 +809,7 @@ namespace Mahjong
             return gold;
         }
 
-        /// <summary>Use a non-Seeker Talisman (Seeker is used by Pick). Firecracker needs a tray slot. Returns null or why not.</summary>
+        /// <summary>Use a non-Seeker Talisman (Seeker is used by Pick). Firecracker needs a board tile (passed as target). Returns null or why not.</summary>
         public string UseTalisman(int index, int traySlot, List<int> boardChanged, out int goldGained)
         {
             goldGained = 0;
@@ -708,8 +819,15 @@ namespace Mahjong
             {
                 case Talisman.Seeker: return "Tap any tile to pull it into your tray";
                 case Talisman.Firecracker:
-                    if (traySlot < 0 || traySlot >= Tray.Count) return "Tap a tile in your tray";
-                    Tray.RemoveAt(traySlot); TrayEnh.RemoveAt(traySlot);
+                    {
+                        int t0 = traySlot;   // for the Firecracker this is a board tile
+                        if (t0 < 0 || t0 >= Board.Count || !Board.Present[t0]) return "Tap a tile on the board";
+                        var blast = new List<int> { t0 };
+                        foreach (int n in Board.Touching(t0)) if (Board.Present[n] && !blast.Contains(n)) blast.Add(n);
+                        foreach (int b in blast) { Board.Present[b] = false; BoardEnh[b] = Enh.None; }
+                        boardChanged?.AddRange(blast);
+                        if (Board.Remaining == 0) { RoundComplete = Score >= Target; Over = !RoundComplete; }
+                    }
                     break;
                 case Talisman.EmberBrush:
                     if (Tray.Count == 0) return "Your tray is empty";
@@ -727,5 +845,6 @@ namespace Mahjong
         public void GiveGold(int amount) => Gold += amount;
         public void GiveJoker(JokerId id) { if (JokerSlotFree) Jokers.Add(new Joker { Id = id }); }
         public void GiveTalisman(Talisman t) { if (Talismans.Count < MaxTalismans) Talismans.Add(t); }
+        public void GiveJoker(JokerId id, Edition e) { if (JokerSlotFree) Jokers.Add(new Joker { Id = id, Edition = e }); }
     }
 }

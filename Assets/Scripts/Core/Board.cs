@@ -128,6 +128,12 @@ namespace Mahjong
             return true;
         }
 
+        /// <summary>Read-only neighbour lists (all tiles, present or not): same-layer left/right, and tiles above.</summary>
+        public int[] LeftsOf(int i) => lefts[i];
+        public int[] RightsOf(int i) => rights[i];
+        public int[] AboveOf(int i) => coverers[i];
+        public int[] BelowOf(int i) => covered[i];
+
         public struct Snapshot { public int[] kinds; public bool[] present; public bool[] frozen; }
 
         public Snapshot Save() => new Snapshot { kinds = (int[])Kinds.Clone(), present = (bool[])Present.Clone(), frozen = (bool[])Frozen.Clone() };

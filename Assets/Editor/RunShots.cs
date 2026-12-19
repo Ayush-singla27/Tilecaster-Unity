@@ -20,7 +20,7 @@ public static class RunShots
 
     public static string Start()
     {
-        PlayerPrefs.SetInt("run_rules_seen6", 1);
+        PlayerPrefs.SetInt("run_rules_dig1", 1);
         var t = AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetType("Mahjong.GameController")).First(x => x != null);
         t.GetMethod("StartRun").Invoke(UnityEngine.Object.FindObjectOfType(t), null);
         return "run started";
@@ -30,18 +30,14 @@ public static class RunShots
     public static void Loadout()
     {
         var r = Run;
-        if (r.Jokers.Count == 0)
+        if (r.Tools.Count == 0)
         {
-            r.GiveJoker(JokerId.KiteMaker);
-            r.GiveJoker(JokerId.Mirror);
-            r.GiveJoker(JokerId.WindChime, Edition.Holo);
-            r.GiveJoker(JokerId.AncestralShrine, Edition.Foil);
-            r.GiveJoker(JokerId.CharmCollector, Edition.Poly);
+            r.GiveTool(ToolId.Prospector); r.GiveTool(ToolId.Pickaxe); r.GiveTool(ToolId.DowsingRod); r.GiveTool(ToolId.Sieve); r.GiveTool(ToolId.SecondWind);
         }
         while (r.Talismans.Count > 0) r.Talismans.RemoveAt(0);
-        r.GiveTalisman(Talisman.Firecracker); r.GiveTalisman(Talisman.HourglassSand); r.GiveTalisman(Talisman.GildedInk);
-        r.GiveGold(40);
-        Call("BuildShelf"); Call("BuildSlots"); Call("RefreshHud"); Call("RefreshSeals");
+        r.GiveTalisman(Talisman.Firecracker); r.GiveTalisman(Talisman.Flare);
+        r.GiveGold(30);
+        Call("BuildShelf"); Call("BuildSlots"); Call("RefreshHud"); Call("RefreshSeals"); Call("RefreshLooks");
     }
 
     public static string Stage(string state)
@@ -53,17 +49,16 @@ public static class RunShots
             case "rules": Call("ShowRules"); break;
             case "hud":
                 Call("CloseOverlay"); Loadout();
-                // a few tiles in the rack
-                var b = r.Board;
-                for (int k = 0; k < 3 && r.Tray.Count < 3; k++)
+                for (int k = 0; k < 3; k++)
                 {
-                    var free = b.FreeTiles().Where(i => b.IsPickable(i) && !r.CompletesMeld(b.Kinds[i])).ToList();
+                    var free = r.Pickable().Where(i => i != r.VaultTile && !r.ClearsNow(i)).ToList();
                     if (free.Count > 0) RC.TapTile(free[0]);
                 }
                 break;
             case "discard": Call("OnDiscardButton"); break;
             case "shop": Loadout(); r.RollShop(); Call("ShowShop"); break;
             case "cashout": RC.StartCoroutine((System.Collections.IEnumerator)typeof(RunController).GetMethod("CashOutScreen", F).Invoke(RC, null)); break;
+            case "dark": { typeof(RunController).GetMethod("StartRound", F).Invoke(RC, new object[] { 3 }); Loadout(); } break;
             case "pause": RC.Pause(); break;
             case "over": Call("RunOver", "Rack full!"); break;
             case "won": Call("RunWon"); break;
@@ -84,12 +79,12 @@ public static class RunShots
 
     static System.Collections.IEnumerator AllCo(string prefix)
     {
-        string[] states = { "starter", "rules", "hud", "discard", "cashout", "shop", "pause", "over", "late" };
+        string[] states = { "starter", "rules", "hud", "discard", "cashout", "shop", "pause", "over", "late", "dark" };
         foreach (var st in states)
         {
-            if (st == "cashout" || st == "pause" || st == "over" || st == "late") { Call("CloseOverlay"); typeof(RunController).GetField("busy", F).SetValue(RC, false); }
+            if (st == "cashout" || st == "pause" || st == "over" || st == "late" || st == "dark") { Call("CloseOverlay"); typeof(RunController).GetField("busy", F).SetValue(RC, false); }
             Stage(st);
-            yield return new WaitForSecondsRealtime(st == "cashout" || st == "late" ? 2.2f : 1.0f);
+            yield return new WaitForSecondsRealtime(st == "cashout" || st == "late" ? 2.2f : st == "dark" ? 4.5f : 1.0f);
             ScreenCapture.CaptureScreenshot(Dir + prefix + "_" + st + ".png");
             yield return new WaitForSecondsRealtime(0.3f);
         }

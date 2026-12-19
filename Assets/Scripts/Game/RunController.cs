@@ -9,31 +9,34 @@ using Random = UnityEngine.Random;
 namespace Mahjong
 {
     /// <summary>
-    /// Rogue Run (experiment branch). Tap a free tile and it flies into the tray rack. When it completes a meld with
-    /// tiles already there (Pair, Chow, Gale, Dragon Court) the meld clears and scores Chips x Mult, then every Joker
-    /// fires left to right. Each hand has limited draws and discards; reach the target before the draws run out.
-    /// Four Winds x three hands, the third a Guardian. Zhong, the Red Dragon tile, hosts and runs the Tea House.
+    /// Rogue Run: Excavation (experiment branch). Each hand is a dig. A gold marker floats over the vault, a tile at
+    /// the bottom of the board; tiles with anything on top are face-down until uncovered. Tap a free tile and it flies
+    /// into the rack, where two identical tiles clear each other. Reach and tap the vault before the draws run out; a
+    /// full rack ends the run. Buried treasure (Gold, Jade, Ember), rubble, Tools (passive), Talismans (one use) and
+    /// Guardians that change the dig. Zhong, the Red Dragon tile, hosts and runs the Tea House.
     /// Rules live in RunState; this class owns the board view, the HUD ("lacquer and jade" art in Art/run) and flow.
     /// </summary>
     public class RunController : MonoBehaviour
     {
         // ---------------------------------------------------------------- palette
         const float StepX = TileArt.FaceWorldW / 2f, StepY = TileArt.FaceWorldH / 2f;
-        static readonly Color Blocked = new Color(0.78f, 0.76f, 0.72f);
-        static readonly Color MeldHint = new Color(1f, 0.84f, 0.42f, 0.65f);
         // One family, four roles. Neutrals: jade ink (panels), bone (text). Accent: antique gold (titles, primary
-        // buttons, resonance). Lacquer cinnabar (score card, rack, Mult, danger). Functional: porcelain cobalt = Chips,
-        // jade = Jade tiles / uncommon, ember orange = Ember tiles, gold = Gold tiles. Rarity: bone, jade, cinnabar.
+        // buttons, the vault). Lacquer cinnabar (hand card, rack, danger). Functional: jade = Jade tiles / uncommon,
+        // ember orange = Ember tiles, gold = Gold tiles, porcelain blue = draws. Rarity: bone, jade, cinnabar.
+        static readonly Color Blocked = new Color(0.80f, 0.78f, 0.74f);
+        static readonly Color BackDim = new Color(0.72f, 0.74f, 0.72f);
+        static readonly Color ClearHint = new Color(1f, 0.84f, 0.42f, 0.7f);
+        static readonly Color WayHint = new Color(0.95f, 0.80f, 0.45f, 0.35f);
+        static readonly Color TwinHint = new Color(0.58f, 0.76f, 0.95f, 0.6f);
         static readonly Color SeekHint = new Color(0.56f, 0.72f, 0.93f, 0.8f);
         static readonly Color BombHint = new Color(0.94f, 0.57f, 0.35f, 0.8f);
         static readonly Color Gold = GameUI.Hex("#d9b25a"), GoldLight = GameUI.Hex("#f1dfae"), GoldTitle = GameUI.Hex("#f0cd6c");
         static readonly Color Ivory = GameUI.Hex("#f3e9d2"), Muted = GameUI.Hex("#c2b48e"), Ink = GameUI.Hex("#2a1d05"), InkText = GameUI.Hex("#3a2a12");
-        static readonly Color ChipsCol = GameUI.Hex("#93b9ea"), MultCol = GameUI.Hex("#f08f76"), Danger = GameUI.Hex("#f08f76");
+        static readonly Color DrawCol = GameUI.Hex("#93b9ea"), Danger = GameUI.Hex("#f08f76");
         static readonly Color JadeCol = GameUI.Hex("#7fd3ad"), EmberCol = GameUI.Hex("#f0985e"), TalismanCol = GameUI.Hex("#efc865");
         static readonly Color[] RarityCol = { GameUI.Hex("#e3d3a8"), GameUI.Hex("#7fd3ad"), GameUI.Hex("#f0957a") };
-        static readonly Color[] EnhTints = { Color.clear, new Color(0.31f, 0.80f, 0.57f, 0.40f), new Color(0.94f, 0.50f, 0.24f, 0.40f), new Color(0.95f, 0.80f, 0.33f, 0.48f) };
-        static readonly Color[] MeldCol = { GameUI.Hex("#f3e9d2"), GameUI.Hex("#93b9ea"), GameUI.Hex("#7fd3ad"), GameUI.Hex("#f0957a") };
-        static readonly Color[] EditionCol = { Color.clear, GameUI.Hex("#c4d5e8"), GameUI.Hex("#e9bfd0"), GameUI.Hex("#ecd08a") };
+        static readonly Color[] EnhTints = { Color.clear, new Color(0.31f, 0.80f, 0.57f, 0.42f), new Color(0.94f, 0.50f, 0.24f, 0.42f), new Color(0.95f, 0.80f, 0.33f, 0.5f) };
+        static readonly Color[] EnhCols = { Color.white, GameUI.Hex("#7fd3ad"), GameUI.Hex("#f0985e"), GameUI.Hex("#f3d57c") };
 
         /// <summary>Shrink-to-fit text: wraps, never spills out of its box.</summary>
         static Text Fit(Text t, int min, int max)
@@ -44,13 +47,11 @@ namespace Mahjong
         }
         static readonly string[] RarityNames = { "COMMON", "UNCOMMON", "RARE" };
         static readonly string[] CardSprites = { "card_common", "card_uncommon", "card_rare" };
-        static readonly string[] WindSprites = { "wind_east", "wind_south", "wind_west", "wind_north" };
-        static readonly string[] TalismanIcons = { "icon_bomb", "icon_seek", "icon_brush", "icon_seal", "icon_coin", "icon_sand", "icon_ink", "icon_drum" };
-        static readonly string[] TalismanFlavors =
+        static readonly string[] TalismanIcons = { "icon_bomb", "icon_seek", "icon_flare", "icon_sand", "icon_sweep", "icon_coin" };
+        static readonly string[] ToolIcons =
         {
-            "Loud. Effective. Slightly illegal.", "Finds what's buried. Even secrets.", "Paint it hot.",
-            "Press firmly. Wait for green.", "Shiny. Very shiny.",
-            "Borrowed time. Spend it.", "One stroke of gold leaf.", "Boom. Boom. BOOM.",
+            "tool_lantern", "tool_dowsing", "tool_pickaxe", "tool_pockets", "tool_prospector", "tool_thermos", "tool_compass", "tool_bellows",
+            "tool_abacus", "tool_cart", "tool_miner", "tool_seismo", "tool_secondwind", "tool_sieve", "tool_mole", "tool_goldpan",
         };
 
         enum Mood { Happy, Smug, Shock, Sad }
@@ -67,24 +68,25 @@ namespace Mahjong
         Vector3 camBase;
         Transform boardRoot;
         readonly List<TileView> views = new List<TileView>();
+        readonly List<SpriteRenderer> markers = new List<SpriteRenderer>();
+        readonly List<int> markerTiles = new List<int>();
+        bool[] shownFace = new bool[0];
         Vector3[] boardPos;
         Vector2 contentMin, contentMax;
         int lastW, lastH;
 
         RunState run;
         bool active, busy, dealing;
-        readonly List<int> shown = new List<int>();     // tray as drawn (catches up with run.Tray after animations)
-        readonly List<Enh> shownEnh = new List<Enh>();
-        float shownScore;
+        readonly List<int> shown = new List<int>();     // the rack as drawn (catches up with run.Tray after animations)
+        float shownWay;
         Arm arm;
         int armedTalisman = -1, selectedSeal = -1;
-        readonly HashSet<Meld> meldsSeen = new HashSet<Meld>();
         bool warnedLastSlot, warnedDraws;
 
         // ---------------------------------------------------------------- UI refs
         Canvas canvas;
         RectTransform safe, fly, leftPanel, rightPanel, center, shelf, rack, slotRow, discardBtn, host, hostBubble, toast, overlay, resRow;
-        Text titleText, subText, ruleText, goldText, targetText, scoreText, chipsText, multText, drawsText, discardText, runText, jokerCount, hostText, toastText;
+        Text titleText, subText, ruleText, goldText, targetText, scoreText, drawsText, discardText, runText, jokerCount, hostText, toastText, wayLabel, foundText;
         Image barFill, windImg, hostFace, discardImg;
         CanvasGroup hostGroup, toastGroup;
         Text shopSub; string shopLine;
@@ -92,33 +94,30 @@ namespace Mahjong
         Rect lastSafe; int lastSafeW, lastSafeH;
         readonly List<RectTransform> jokerViews = new List<RectTransform>();
         readonly List<RectTransform> slotFrames = new List<RectTransform>();
-        readonly List<Image> slotBg = new List<Image>(), slotTiles = new List<Image>(), slotEnh = new List<Image>();
+        readonly List<Image> slotBg = new List<Image>(), slotTiles = new List<Image>();
         readonly List<RectTransform> seals = new List<RectTransform>();
         int shopSelected = -1;
         List<(string label, int amount)> lastPayout;
 
         // ---------------------------------------------------------------- Zhong's lines
-        static readonly string[] LinesRunStart = { "Name's Zhong. The red one. Let's make some noise.", "Five slots, four winds, one dragon. Me. I'm the dragon.", "Welcome back. Count your draws this time." };
-        static readonly string[] LinesHandStart = { "Fresh board. Smells like opportunity.", "Same rules. Bigger numbers.", "Deep breath. Tiles don't bite. Mostly." };
-        static readonly string[] LinesLastSlot = { "One slot left. I can't watch.", "Bold. Very bold. Possibly stupid.", "Discard something. Please." };
+        static readonly string[] LinesRunStart = { "Name's Zhong. Somewhere under all that, there's a vault. Dig.", "Four winds, twelve vaults, one dragon. Me. I'm the dragon.", "Welcome back. Watch your rack this time." };
+        static readonly string[] LinesHandStart = { "Fresh dig. Follow the gold marker.", "Deeper this time. Pace yourself.", "What's under that tile? Only one way to know." };
+        static readonly string[] LinesLastSlot = { "One slot left. I can't watch.", "Your rack is groaning.", "Discard something. Please." };
         static readonly string[] LinesLowDraws = { "Three draws left. Make them count.", "Running out of picks, friend." };
-        static readonly string[] LinesChain = { "Keep it rolling!", "Chain! Chain! Chain!", "Oh, you're cooking now." };
-        static readonly string[] LinesChow = { "A Chow! Now you're speaking mahjong.", "Three in a row. Beautiful.", "Runs score big. Remember that." };
-        static readonly string[] LinesGale = { "Three winds! I felt that one.", "A Gale! Hold onto your tiles." };
-        static readonly string[] LinesCourt = { "DRAGONS! My family! I'm weeping.", "The Dragon Court assembles. Bow." };
-        static readonly string[] LinesPure = { "Pure! One suit. Chef's kiss.", "So clean. So pure. So many points." };
-        static readonly string[] LinesBig = { "THAT'S the stuff.", "The numbers! Look at the numbers!", "Somebody frame that." };
-        static readonly string[] LinesWon = { "Too easy. The next one bites.", "Hand won. Tea house is open.", "Not bad. For a human." };
-        static readonly string[] LinesLostTray = { "The tray giveth, the tray taketh.", "Ouch. Too greedy. I respect it." };
-        static readonly string[] LinesLostDraws = { "Out of draws. So close!", "Needed a bigger meld or two." };
-        static readonly string[] LinesShop = { "Welcome to my tea house. No refunds.", "Jokers fire left to right. Arrange them wisely.", "Buy something. The tea isn't free either." };
-        static readonly string[] LinesBuy = { "Pleasure doing business.", "Ooh, good choice.", "That one has potential." };
-        static readonly string[] LinesScroll = { "Studying, are we? Nerd. Love it.", "Knowledge is power. Power is points." };
+        static readonly string[] LinesTreasure = { "Ooh, shiny!", "Finders keepers.", "That's the good stuff." };
+        static readonly string[] LinesRubble = { "Rubble. Somebody has to haul it.", "A rock. Lovely.", "That one's not going anywhere." };
+        static readonly string[] LinesVault = { "THE VAULT! Grab it!", "Gold! Mine! Well. Yours. Mostly mine.", "Cracked it." };
+        static readonly string[] LinesLostTray = { "The rack giveth, the rack taketh.", "Too many tiles, not enough twins." };
+        static readonly string[] LinesLostDraws = { "Out of draws. So close!", "The vault stays shut. This time." };
+        static readonly string[] LinesShop = { "Welcome to my tea house. No refunds.", "Tools for the dig. Tea for the soul.", "Buy something. The tea isn't free either." };
+        static readonly string[] LinesBuy = { "Pleasure doing business.", "Ooh, good choice.", "That'll dig nicely." };
         static readonly string[] LinesTalisman = { "Ooh, magic.", "Use it wisely. Or loudly." };
         static readonly string[] LinesSell = { "I'll give it a good home.", "Sold! No take-backs." };
-        static readonly string[] LinesBroke = { "Gold first, then jokers.", "This is a tea house, not a charity." };
-        static readonly string[] LinesDiscard = { "Out you go.", "Tidy tray, tidy mind.", "Bye, tile." };
+        static readonly string[] LinesBroke = { "Gold first, then tools.", "This is a tea house, not a charity." };
+        static readonly string[] LinesDiscard = { "Out you go.", "Tidy rack, tidy mind.", "Bye, tile." };
         static string Any(string[] lines) => lines[Random.Range(0, lines.Length)];
+
+        string RoundTitle => RunState.WindNames[Mathf.Min(run.Wind, 3)] + " Wind  ·  " + (run.IsGuardian ? RunState.GuardianNames[(int)run.Guardian] : "Hand " + (run.Hand + 1));
 
         // ================================================================ lifecycle
         public static void Begin(GameController game, Camera cam)
@@ -150,23 +149,20 @@ namespace Mahjong
             CloseOverlay();
             active = true;
             run = new RunState(Environment.TickCount);
-            meldsSeen.Clear();
             StartRound(1);
-            if (PlayerPrefs.GetInt("run_rules_seen6", 0) == 0) { PlayerPrefs.SetInt("run_rules_seen6", 1); PlayerPrefs.Save(); ShowRules(); }
+            if (PlayerPrefs.GetInt("run_rules_dig1", 0) == 0) { PlayerPrefs.SetInt("run_rules_dig1", 1); PlayerPrefs.Save(); ShowRules(); }
             else ShowStarter();
         }
 
-        /// <summary>Run start: pick one of three free dual-tag Jokers. Each is half of two Resonances, so the shop's
-        /// "MAKES ... II" banners show up from the very first Tea House.</summary>
+        /// <summary>Run start: pick one of three free common Tools.</summary>
         void ShowStarter()
         {
-            if (run == null || run.Jokers.Count > 0 || run.Round != 1 || run.StarterChoices.Count == 0) { CloseOverlay(); return; }
+            if (run == null || run.Tools.Count > 0 || run.Round != 1 || run.StarterChoices.Count == 0) { CloseOverlay(); return; }
             var card = OpenOverlay(new Vector2(560, 320), "panel_ink");
             var face = R("Zhong", card, new Vector2(0.5f, 1), new Vector2(0, 4), new Vector2(40, 52));
             var fi = face.gameObject.AddComponent<Image>(); fi.sprite = TileArt.Face(31); fi.preserveAspect = true; fi.raycastTarget = false;
-            T(card, "CHOOSE YOUR FIRST JOKER", TileArt.CinzelBold, 20, GoldTitle, new Vector2(0.5f, 1), new Vector2(0, -46), new Vector2(520, 28));
-            var sub = T(card, "On the house. Each carries two tags: own two Jokers with the same tag and they Resonate.", TileArt.InterSemi, 11, Muted, new Vector2(0.5f, 1), new Vector2(0, -68), new Vector2(520, 16));
-            sub.horizontalOverflow = HorizontalWrapMode.Wrap;
+            T(card, "CHOOSE YOUR FIRST TOOL", TileArt.CinzelBold, 20, GoldTitle, new Vector2(0.5f, 1), new Vector2(0, -46), new Vector2(520, 28));
+            Fit(T(card, "On the house. Tools work all run long; you can carry five.", TileArt.InterSemi, 11, Muted, new Vector2(0.5f, 1), new Vector2(0, -68), new Vector2(520, 16)), 8, 11);
             int n = run.StarterChoices.Count;
             const float cw = 128f, ch = 180f, gap = 14f;
             float x0 = -((n - 1) * (cw + gap)) / 2f;
@@ -174,14 +170,14 @@ namespace Mahjong
             {
                 var id = run.StarterChoices[i];
                 var pos = new Vector2(x0 + i * (cw + gap), -82 - ch / 2f);
-                var c = ItemCard(card, new ShopItem { Joker = id }, pos, new Vector2(cw, ch), new Vector2(0.5f, 1));
+                var c = ItemCard(card, new ShopItem { Tool = id }, pos, new Vector2(cw, ch), new Vector2(0.5f, 1));
                 Action pick = () =>
                 {
                     run.ChooseStarter(id);
                     AudioManager.Play(Sfx.Earn, 0f);
-                    BuildShelf(); RefreshHud();
+                    BuildShelf(); RefreshHud(); RefreshLooks();
                     CloseOverlay();
-                    Say(RunState.Def(id).Name + ". Now find it a partner: look for matching tags in my Tea House.", Mood.Smug, 3.6f, true);
+                    Say(RunState.Def(id).Name + ". Good pick. Now follow the gold marker down.", Mood.Smug, 3.6f, true);
                 };
                 GameUI.Clickable(c, pick);
                 Btn(card, "TAKE", "btn_gold", Ink, new Vector2(0.5f, 1), new Vector2(pos.x, -82 - ch - 22), new Vector2(cw - 10, 34), pick);
@@ -191,37 +187,36 @@ namespace Mahjong
         void StartRound(int round)
         {
             StopAllCoroutines();
-            foreach (Transform c in fly) Destroy(c.gameObject);
-            if (cam != null) cam.transform.position = camBase;
             CloseOverlay();
             busy = false;
             warnedLastSlot = warnedDraws = false;
             arm = Arm.None; armedTalisman = -1; selectedSeal = -1;
             run.StartRound(round);
-            shown.Clear(); shownEnh.Clear();
-            shownScore = 0;
+            shown.Clear();
+            shownWay = run.StartInTheWay;
             BuildSlots();
             BuildShelf();
             BuildBoard();
             Canvas.ForceUpdateCanvases();
             RefreshHud();
             RefreshSeals();
-            SetReadout(0, 0);
             FitCamera();
             RefreshLooks();
             StartCoroutine(DealIn());
             StartCoroutine(HandIntro());
-            if (run.StartedWithTalisman) StartCoroutine(Later(2.2f, () => Toast("TALISMAN III: a free " + RunState.TalismanNames[(int)run.Talismans[run.Talismans.Count - 1]] + " for this hand", 3f)));
         }
 
         IEnumerator Later(float t, Action a) { yield return new WaitForSeconds(t); a(); }
 
         // ================================================================ board
+        static Sprite FaceSprite(int kind) => kind == RunState.VaultKind ? S("tile_vault") : kind == RunState.RubbleKind ? S("tile_rubble") : TileArt.Face(kind);
+
         void BuildBoard()
         {
             var board = run.Board;
             while (views.Count < board.Count) views.Add(TileView.Create(boardRoot));
             boardPos = new Vector3[board.Count];
+            shownFace = new bool[board.Count];
             float minX = float.MaxValue, maxX = float.MinValue, minY = float.MaxValue, maxY = float.MinValue;
             for (int i = 0; i < board.Count; i++)
             {
@@ -229,7 +224,7 @@ namespace Mahjong
                 var p = new Vector3(s.x * StepX - s.z * TileArt.LayerX, -s.y * StepY + s.z * TileArt.LayerY, 0);
                 boardPos[i] = p;
                 minX = Mathf.Min(minX, p.x - StepX); maxX = Mathf.Max(maxX, p.x + StepX + 0.1f);
-                minY = Mathf.Min(minY, p.y - StepY - 0.1f); maxY = Mathf.Max(maxY, p.y + StepY);
+                minY = Mathf.Min(minY, p.y - StepY - 0.1f); maxY = Mathf.Max(maxY, p.y + StepY + 0.7f);   // room for the marker
             }
             var center = new Vector3((minX + maxX) / 2f, (minY + maxY) / 2f, 0);
             for (int i = 0; i < board.Count; i++) boardPos[i] -= center;
@@ -240,10 +235,46 @@ namespace Mahjong
                 var v = views[i];
                 if (i >= board.Count) { v.gameObject.SetActive(false); continue; }
                 v.Index = i;
-                v.Renderer.sprite = TileArt.Face(board.Kinds[i]);
+                shownFace[i] = run.FaceUp(i);
+                v.Renderer.sprite = shownFace[i] ? FaceSprite(board.Kinds[i]) : S("tile_back");
                 Slot s = board.Slots[i];
                 v.Place(boardPos[i], (s.z * 1000 + s.y * 30 + s.x) * 3, s.z * 3000);
                 v.Appear();
+                v.transform.localScale = Vector3.one;
+            }
+            BuildMarkers();
+        }
+
+        /// <summary>Gold markers float above the vault (and the Guardian's decoys), on top of everything.</summary>
+        void BuildMarkers()
+        {
+            foreach (var m in markers) if (m != null) Destroy(m.gameObject);
+            markers.Clear(); markerTiles.Clear();
+            var list = new List<int> { run.VaultTile };
+            list.AddRange(run.Decoys);
+            foreach (int t in list)
+            {
+                var go = new GameObject("Marker");
+                go.transform.SetParent(boardRoot, false);
+                var sr = go.AddComponent<SpriteRenderer>();
+                sr.sprite = S("marker");
+                sr.sortingOrder = 30000;
+                markers.Add(sr); markerTiles.Add(t);
+            }
+            UpdateMarkers();
+        }
+
+        void UpdateMarkers()
+        {
+            float bob = Mathf.Sin(Time.time * 3f) * 0.06f;
+            for (int k = 0; k < markers.Count; k++)
+            {
+                int t = markerTiles[k];
+                bool on = run.Board.Present[t] && run.IsMarker(t);
+                markers[k].enabled = on;
+                if (!on) continue;
+                markers[k].transform.localPosition = boardPos[t] + new Vector3(0, StepY + 0.42f + bob, 0);
+                markers[k].transform.localScale = Vector3.one * (2.4f + 0.15f * Mathf.Sin(Time.time * 5f));
             }
         }
 
@@ -265,25 +296,44 @@ namespace Mahjong
             dealing = false;
         }
 
-        /// <summary>Blocked tiles grey; free tiles that complete a meld glow gold; enchanted tiles are tinted;
-        /// while aiming a Seeker or Firecracker every target glows.</summary>
+        /// <summary>Face-down tiles show the jade back; pickable ones are lit; a pick that clears a pair glows gold;
+        /// Dowsing Rod lights the vault's way; Twin Compass the twins of rack tiles; aiming a Talisman lights targets.</summary>
         void RefreshLooks()
         {
             var b = run.Board;
+            HashSet<int> way = run.Has(ToolId.DowsingRod) ? run.InTheWay() : null;
             for (int i = 0; i < b.Count; i++)
             {
                 if (!b.Present[i]) continue;
-                bool free = b.IsPickable(i);
-                Enh e = run.BoardEnh.Length > i ? run.BoardEnh[i] : Enh.None;
-                Color? tint = e != Enh.None ? EnhTints[(int)e] : (Color?)null;
+                bool up = run.FaceUp(i);
+                if (up != shownFace[i]) { shownFace[i] = up; if (up) StartCoroutine(Flip(i)); else views[i].Renderer.sprite = S("tile_back"); }
+                bool can = run.CanPick(i);
+                Color? tint = run.TreasureShown(i) ? EnhTints[(int)run.BoardEnh[i]] : (Color?)null;
                 Color? glow = null;
-                if (arm == Arm.Seeker) glow = free ? (run.CompletesMeld(b.Kinds[i]) ? MeldHint : (Color?)null) : SeekHint;
-                else if (arm == Arm.Firecracker) glow = BombHint;
-                else if (free && run.CompletesMeld(b.Kinds[i])) glow = MeldHint;
-                bool lit = free || arm == Arm.Seeker || arm == Arm.Firecracker;
-                views[i].SetLook(lit ? Color.white : Blocked, glow, tint, -1, false);
+                if (arm == Arm.Seeker) glow = run.CanTarget(Talisman.Seeker, i) ? SeekHint : (Color?)null;
+                else if (arm == Arm.Firecracker) glow = run.CanTarget(Talisman.Firecracker, i) ? BombHint : (Color?)null;
+                else if (can && run.ClearsNow(i)) glow = ClearHint;
+                else if (run.Has(ToolId.TwinCompass) && b.Kinds[i] < RunState.RubbleKind && run.Tray.Contains(b.Kinds[i])) glow = TwinHint;
+                else if (way != null && way.Contains(i)) glow = WayHint;
+                bool lit = can || arm == Arm.Seeker || arm == Arm.Firecracker;
+                Color face = lit ? Color.white : (up ? Blocked : BackDim);
+                views[i].SetLook(face, glow, tint, -1, false, b.Frozen[i]);
             }
+            UpdateMarkers();
         }
+
+        IEnumerator Flip(int i)
+        {
+            var v = views[i];
+            const float half = 0.11f;
+            for (float t = 0; t < half; t += Time.deltaTime) { v.transform.localScale = new Vector3(1 - t / half, 1, 1); yield return null; }
+            v.Renderer.sprite = FaceSprite(run.Board.Kinds[i]);
+            for (float t = 0; t < half; t += Time.deltaTime) { v.transform.localScale = new Vector3(t / half, 1, 1); yield return null; }
+            v.transform.localScale = Vector3.one;
+            if (run.Board.Kinds[i] == RunState.VaultKind) { AudioManager.Play(Sfx.Wild, 0f); StartCoroutine(Callout("THE VAULT!", TileScreen(i) + new Vector2(0, 40), GoldTitle, 22, 0.6f)); }
+        }
+
+        Vector2 TileScreen(int i) => ToFly(cam.WorldToScreenPoint(boardRoot.TransformPoint(boardPos[i])));
 
         /// <summary>Fit the board into the centre column, above the rack (landscape: side panels left and right).</summary>
         const float RackBaseY = 46f, RackGap = 18f;
@@ -343,23 +393,27 @@ namespace Mahjong
             if (toastGroup != null) toastGroup.alpha = Mathf.Clamp01((toastUntil - Time.unscaledTime) / 0.3f);
             if (hostGroup != null) hostGroup.alpha = Mathf.Clamp01((hostUntil - Time.unscaledTime) / 0.35f);
             if (!active || run == null) return;
-            TickScore();
+            TickWay();
             Pulse();
+            UpdateMarkers();
             if (Screen.width != lastW || Screen.height != lastH) FitCamera();
             if (busy || dealing || overlay.gameObject.activeSelf) return;
             if (Input.GetMouseButtonDown(0) && !PointerOverUI())
                 TapTile(HitTest(cam.ScreenToWorldPoint(Input.mousePosition)));
         }
 
-        void TickScore()
+        /// <summary>The "in the way" counter counts down smoothly; the bar shows how much of the way is dug.</summary>
+        void TickWay()
         {
-            float target = run.Score;
-            shownScore = shownScore < target ? Mathf.Min(target, shownScore + Mathf.Max(40f, (target - shownScore) * 7f) * Time.deltaTime) : target;
-            scoreText.text = ((long)shownScore).ToString("N0");
-            float k = Mathf.Clamp01(shownScore / Mathf.Max(1, run.Target));
+            int target = run.RoundComplete ? 0 : run.InTheWayCount;
+            shownWay = shownWay > target ? Mathf.Max(target, shownWay - Mathf.Max(6f, (shownWay - target) * 8f) * Time.deltaTime) : target;
+            bool open = target == 0 && !run.RoundComplete;
+            scoreText.text = open ? "OPEN!" : Mathf.CeilToInt(shownWay).ToString();
+            scoreText.color = open ? GoldTitle : Ivory;
+            float k = run.StartInTheWay <= 0 ? 1f : Mathf.Clamp01(1f - shownWay / run.StartInTheWay);
             barFill.rectTransform.anchorMax = new Vector2(k, 1);
             barFill.enabled = k > 0.01f;
-            barFill.sprite = S(k >= 1 ? "bar_fill_done" : "bar_fill");
+            barFill.sprite = S(k >= 0.999f ? "bar_fill_done" : "bar_fill");
         }
 
         void Pulse()
@@ -410,34 +464,67 @@ namespace Mahjong
         public void TapTile(int i)
         {
             if (!active || busy || dealing || i < 0) return;
-            if (arm == Arm.Firecracker) { Firecracker(i); return; }
-            if (arm == Arm.Discard) { Disarm(); }
-            bool seeking = arm == Arm.Seeker;
-            if (!seeking && !run.Board.IsPickable(i)) { views[i].Shake(); AudioManager.Play(Sfx.Blocked); return; }
-            var r = run.Pick(i, seeking ? armedTalisman : -1);
-            if (!r.Ok) return;
-            if (seeking) { arm = Arm.None; armedTalisman = -1; RefreshSeals(); AudioManager.Play(Sfx.Seeker, 0f); }
+            if (arm == Arm.Firecracker) { UseTargeted(i); return; }
+            if (arm == Arm.Seeker) { UseTargeted(i); return; }
+            if (arm == Arm.Discard) Disarm();
+            if (!run.CanPick(i))
+            {
+                views[i].Shake(); AudioManager.Play(Sfx.Blocked);
+                if (i == run.VaultTile || run.Decoys.Contains(i)) Toast("Dig it out first: " + run.InTheWayCount + " tiles in the way", 2f);
+                else if (run.Board.Frozen[i]) Toast("Frozen. Free a tile touching it to thaw it.", 2f);
+                return;
+            }
+            var r = run.Pick(i);
             AudioManager.Play(Sfx.Tap, 0.04f);
             RefreshHud();
-            StartCoroutine(Resolve(i, r));
+            StartCoroutine(Resolve(r));
         }
 
-        // ================================================================ a pick: fly, land, score
-        IEnumerator Resolve(int tile, PickResult r)
+        // ================================================================ a pick: fly, land, clear
+        IEnumerator Resolve(PickResult r, bool fromSeeker = false)
         {
             busy = true;
-            Vector2 from = ToFly(cam.WorldToScreenPoint(boardRoot.TransformPoint(boardPos[tile])));
+            int tile = r.Tile;
+            Vector2 from = TileScreen(tile);
             float pxPerUnit = Screen.height / (2f * cam.orthographicSize);
             Vector2 fromSize = new Vector2(TileArt.FaceWorldW, TileArt.FaceWorldH) * pxPerUnit / canvas.scaleFactor;
             views[tile].gameObject.SetActive(false);
-            int slot = r.Matched ? r.Slot : shown.Count;
-            var target = slotFrames[Mathf.Min(slot, slotFrames.Count - 1)];
-            Vector2 to = ToFly(Scr(target));
-            Vector2 toSize = target.rect.size * 0.9f;
 
+            if (r.Vault)
+            {
+                // the vault bursts open: gold everywhere, then cash out
+                StartCoroutine(Burst(from, GoldTitle, 26));
+                StartCoroutine(Callout("VAULT OPEN!", from + new Vector2(0, 30), GoldTitle, 34, 0.8f));
+                StartCoroutine(Shake(0.35f));
+                AudioManager.Play(Sfx.Win, 0f);
+                Say(Any(LinesVault), Mood.Happy, 3f, true);
+                RefreshLooks();
+                yield return new WaitForSeconds(0.9f);
+                RoundWon();
+                yield break;
+            }
+
+            // treasure pops as it leaves the ground
+            if (r.Treasure != Enh.None)
+            {
+                StartCoroutine(Burst(from, EnhCols[(int)r.Treasure], 12));
+                string what = r.Treasure == Enh.Gold ? "+$" + r.GoldEarned : r.Treasure == Enh.Jade ? "+" + r.DrawsRefunded + " DRAW" : "BURN!";
+                StartCoroutine(FloatText(what, from + new Vector2(0, 30), EnhCols[(int)r.Treasure], 20, 44f));
+                if (r.Treasure == Enh.Gold) GoldPop(0);
+                AudioManager.Play(r.Treasure == Enh.Ember ? Sfx.Bomb : Sfx.Earn, 0f);
+                if (Random.value < 0.4f) Say(Any(LinesTreasure), Mood.Happy, 2f);
+            }
+            foreach (int b in r.Burned) { views[b].Vanish(true); StartCoroutine(Burst(TileScreen(b), EmberCol, 8)); }
+
+            // fly to the rack (or off-screen into the cart)
+            bool toRack = !r.ToCart;
+            int slot = r.Cleared ? r.ClearedSlot : shown.Count;
+            RectTransform target = toRack ? slotFrames[Mathf.Clamp(slot, 0, slotFrames.Count - 1)] : null;
+            Vector2 to = toRack ? ToFly(Scr(target)) : from + new Vector2(260, -220);
+            Vector2 toSize = toRack ? target.rect.size * 0.9f : fromSize * 0.5f;
             var f = R("Flyer", fly, Center, from, fromSize);
             var img = f.gameObject.AddComponent<Image>();
-            img.sprite = TileArt.Face(r.Kind); img.preserveAspect = true; img.raycastTarget = false;
+            img.sprite = FaceSprite(r.Kind); img.preserveAspect = true; img.raycastTarget = false;
             const float dur = 0.2f;
             for (float t = 0; t < dur; t += Time.deltaTime)
             {
@@ -449,94 +536,42 @@ namespace Mahjong
             }
             Destroy(f.gameObject);
 
-            if (!r.Matched)
-            {
-                shown.Add(r.Kind); shownEnh.Add(r.Enh);
-                DrawTray();
-                RefreshLooks();
-                StartCoroutine(Bump(slotTiles[shown.Count - 1].rectTransform, 1.14f));
-                if (r.GoldEarned > 0) GoldPop(r.GoldEarned);
-                if (r.RhythmSaved) Toast(r.Notes.Count > 0 ? r.Notes[0] : "Steady Rhythm keeps your Chain alive", 2f);
-                if (r.TrayFull || r.OutOfDraws || r.BoardOut) { yield return new WaitForSeconds(0.5f); RunOver(r.TrayFull ? "Tray full!" : r.OutOfDraws ? "Out of draws" : "Out of tiles"); yield break; }
-                if (shown.Count == slotFrames.Count - 1 && !warnedLastSlot) { warnedLastSlot = true; Say(Any(LinesLastSlot), Mood.Shock, 2.8f, true); }
-                else if (run.Draws <= 3 && !warnedDraws) { warnedDraws = true; Say(Any(LinesLowDraws), Mood.Shock, 2.6f, true); }
-                busy = false;
-                yield break;
-            }
+            // burnt twins leave the rack
+            var burntSlots = new List<int>(r.BurnedSlots);
+            burntSlots.Sort(); burntSlots.Reverse();
+            foreach (int s in burntSlots) if (s < shown.Count) shown.RemoveAt(s);
 
-            // a meld: its tiles pop, the callout lands, then every modifier fires in order (Balatro-style)
-            AudioManager.PlayPitch(Sfx.Match, 1f + 0.07f * Mathf.Min(r.Chain - 1, 7) + (r.Meld == Meld.Pair ? 0 : 0.1f));
-            if (r.Meld != Meld.Pair) AudioManager.Play(Sfx.Earn, 0.05f);
-            string name = (r.Pure ? "PURE " : "") + RunState.MeldNames[(int)r.Meld].ToUpperInvariant() + "!";
-            Vector2 callAt = ToFly(Scr(rack)) + Vector2.up * 84f;
-            StartCoroutine(Callout(name, callAt, r.Pure ? GoldTitle : MeldCol[(int)r.Meld], r.Meld == Meld.Pair && !r.Pure ? 30 : 40, 0.9f));
-            var pops = new List<Coroutine>();
-            foreach (int s in r.Consumed) pops.Add(StartCoroutine(Pop(slotTiles[s].rectTransform)));
-            yield return CountReadout(r.Steps[0].Chips, r.Steps[0].Mult);
-            foreach (var p in pops) yield return p;
-            for (int i = r.Consumed.Count - 1; i >= 0; i--) { shown.RemoveAt(r.Consumed[i]); shownEnh.RemoveAt(r.Consumed[i]); }
-            if (r.CapacityChanged) BuildSlots(); else DrawTray();
+            if (r.Cleared)
+            {
+                // a twin: both pop out of the rack
+                int s = Mathf.Clamp(r.ClearedSlot, 0, slotTiles.Count - 1);
+                StartCoroutine(Pop(slotTiles[s].rectTransform));
+                StartCoroutine(Burst(ToFly(Scr(slotFrames[s])), GoldLight, 10));
+                AudioManager.PlayPitch(Sfx.Match, 1f + 0.05f * Mathf.Min(run.PairsThisHand, 8));
+                yield return new WaitForSeconds(0.2f);
+                if (r.ClearedSlot < shown.Count) shown.RemoveAt(r.ClearedSlot);
+            }
+            else if (toRack) shown.Add(r.Kind);
+            if (r.SecondWind) { shown.Clear(); StartCoroutine(Callout("SECOND WIND!", ToFly(Scr(rack)) + new Vector2(0, 70), JadeCol, 26, 0.6f)); }
+            DrawTray();
+            if (toRack && !r.Cleared && shown.Count > 0) StartCoroutine(Bump(slotTiles[shown.Count - 1].rectTransform, 1.14f));
+            if (r.Rubble && !r.ToCart) Say(Any(LinesRubble), Mood.Sad, 2.2f);
+            if (r.Notes.Count > 0) Toast(string.Join("  ·  ", r.Notes.ToArray()), 2.4f);
+            if (r.DrawsRefunded > 0) StartCoroutine(FloatText("+" + r.DrawsRefunded + " DRAW", ToFly(Scr(drawsText.rectTransform)) + Vector2.down * 22f, DrawCol, 15, 40f));
+            if (r.GoldEarned > 0) GoldPop(r.GoldEarned);
+            RefreshHud();
             RefreshLooks();
 
-            for (int i = 1; i < r.Steps.Count; i++)
+            if (r.RackFull || r.OutOfDraws)
             {
-                var st = r.Steps[i];
-                SetReadout(st.Chips, st.Mult);
-                Color col = st.Kind == 0 ? ChipsCol : st.Kind == 3 ? GoldTitle : MultCol;
-                Vector2 at;
-                if (st.JokerIndex >= 0 && st.JokerIndex < jokerViews.Count)
-                {
-                    var jv = jokerViews[st.JokerIndex];
-                    StartCoroutine(Bump(jv, 1.22f));
-                    StartCoroutine(Wiggle(jv));
-                    at = ToFly(Scr(jv)) + Vector2.down * 4f;
-                }
-                else at = ToFly(Scr(st.Kind == 0 ? chipsText.rectTransform : multText.rectTransform)) + Vector2.down * 26f;
-                StartCoroutine(FloatText(st.Label, at, col, 15, 48f));
-                StartCoroutine(Bump(st.Kind == 0 ? chipsText.transform.parent as RectTransform : multText.transform.parent as RectTransform, 1.14f));
-                AudioManager.PlayPitch(Sfx.Tap, 1.15f + 0.08f * Mathf.Min(i, 8));
-                yield return new WaitForSeconds(0.2f);
+                yield return new WaitForSeconds(0.5f);
+                RunOver(r.RackFull ? "Rack full!" : "Out of draws");
+                yield break;
             }
-
-            foreach (int t in r.Enchanted) views[t].Pop();
-            if (r.GoldEarned > 0) GoldPop(r.GoldEarned);
-            if (r.Notes.Count > 0) Toast(string.Join("  ·  ", r.Notes.ToArray()), 2.6f);
-            if (r.DrawsRefunded > 0) StartCoroutine(FloatText("+" + r.DrawsRefunded + " DRAW", ToFly(Scr(drawsText.rectTransform)) + Vector2.down * 22f, ChipsCol, 15, 40f));
-            if (r.TalismansGained.Count > 0) { RefreshSeals(); AudioManager.Play(Sfx.Arm, 0f); }
-            RefreshHud();
-            bool big = r.Gained >= run.Target * 0.3f;
-            StartCoroutine(FloatText("+" + r.Gained.ToString("N0"), ToFly(Scr(scoreText.rectTransform)) + Vector2.down * 18f, big ? GoldTitle : Ivory, big ? 30 : 22, 40f));
-            if (big || r.Meld == Meld.Court) StartCoroutine(Shake(big ? 0.35f : 0.2f));
-            BuildShelf();   // scaling Jokers show their new values
-            RefreshHud();
-            ReactTo(r, big);
-            if (r.RoundWon) { yield return new WaitForSeconds(0.6f); if (r.RunWon) RunWon(); else RoundWon(); yield break; }
-            if (r.BoardOut || r.OutOfDraws) { yield return new WaitForSeconds(0.5f); RunOver(r.OutOfDraws ? "Out of draws" : "Out of tiles"); yield break; }
-            if (run.Draws <= 3 && !warnedDraws) { warnedDraws = true; Say(Any(LinesLowDraws), Mood.Shock, 2.6f, true); }
+            if (run.Pickable().Count == 0) { yield return new WaitForSeconds(0.4f); RunOver("Nothing left to pick"); yield break; }
+            if (shown.Count == slotFrames.Count - 1 && !warnedLastSlot) { warnedLastSlot = true; Say(Any(LinesLastSlot), Mood.Shock, 2.8f, true); }
+            else if (run.Draws <= 3 && !warnedDraws) { warnedDraws = true; Say(Any(LinesLowDraws), Mood.Shock, 2.6f, true); }
             busy = false;
-        }
-
-        void ReactTo(PickResult r, bool big)
-        {
-            bool first = meldsSeen.Add(r.Meld);
-            if (r.Meld == Meld.Court) Say(Any(LinesCourt), Mood.Happy, 3f, true);
-            else if (r.Meld == Meld.Gale) Say(Any(LinesGale), Mood.Happy, 2.6f, true);
-            else if (r.Meld == Meld.Chow && (first || Random.value < 0.3f)) Say(Any(LinesChow), Mood.Happy, 2.6f, first);
-            else if (r.Pure && Random.value < 0.6f) Say(Any(LinesPure), Mood.Smug, 2.4f);
-            else if (big) Say(Any(LinesBig), Mood.Happy, 2.2f);
-            else if (r.Chain >= 3 && Random.value < 0.5f) Say(Any(LinesChain), Mood.Smug, 2f);
-        }
-
-        IEnumerator CountReadout(int chips, float mult)
-        {
-            const float dur = 0.26f;
-            for (float t = 0; t < dur; t += Time.deltaTime)
-            {
-                float k = t / dur;
-                SetReadout(Mathf.RoundToInt(chips * Mathf.Clamp01(k * 2f)), mult * Mathf.Clamp01(k * 2f - 1f));
-                yield return null;
-            }
-            SetReadout(chips, mult);
         }
 
         // ================================================================ discards
@@ -544,31 +579,30 @@ namespace Mahjong
         {
             if (!active || busy || dealing) return;
             if (arm == Arm.Discard) { Disarm(); return; }
-            if (run.Discards <= 0) { Toast(run.Guardian == Guardian.Hermit ? "The Hermit allows no discards" : "No discards left this hand", 2f); AudioManager.Play(Sfx.Blocked); return; }
-            if (shown.Count == 0) { Toast("Your tray is empty", 1.6f); return; }
+            if (run.Discards <= 0) { Toast("No discards left this hand", 2f); AudioManager.Play(Sfx.Blocked); return; }
+            if (shown.Count == 0) { Toast("Your rack is empty", 1.6f); return; }
             Disarm();
             arm = Arm.Discard;
             AudioManager.Play(Sfx.Arm, 0f);
-            Toast("Tap a tile in your rack to discard it", 3f);
+            Toast("Tap a tile in your rack to throw it away", 3f);
             RefreshHud();
         }
 
         void OnSlotTapped(int slot)
         {
             if (busy || arm != Arm.Discard || slot >= shown.Count) return;
-            int gold = run.Discard(slot);
-            if (gold < 0) return;
-            StartCoroutine(DiscardFx(slot, gold));
+            if (!run.Discard(slot)) return;
+            StartCoroutine(DiscardFx(slot));
         }
 
-        IEnumerator DiscardFx(int slot, int gold)
+        IEnumerator DiscardFx(int slot)
         {
             busy = true;
             arm = Arm.None;
             var src = slotTiles[slot];
             var ghost = R("Discarded", fly, Center, ToFly(Scr(src.rectTransform)), src.rectTransform.rect.size);
             var gi = ghost.gameObject.AddComponent<Image>(); gi.sprite = src.sprite; gi.preserveAspect = true; gi.raycastTarget = false;
-            shown.RemoveAt(slot); shownEnh.RemoveAt(slot);
+            shown.RemoveAt(slot);
             DrawTray();
             RefreshHud();
             AudioManager.Play(Sfx.Undo, 0f);
@@ -582,10 +616,7 @@ namespace Mahjong
                 yield return null;
             }
             Destroy(ghost.gameObject);
-            if (gold > 0) GoldPop(gold);
-            if (run.LastDiscardNotes.Count > 0) { Toast(string.Join("  ·  ", run.LastDiscardNotes.ToArray()), 2.4f); RefreshSeals(); RefreshHud(); }
-            else if (Random.value < 0.35f) Say(Any(LinesDiscard), Mood.Smug, 1.8f);
-            BuildShelf();
+            if (Random.value < 0.35f) Say(Any(LinesDiscard), Mood.Smug, 1.8f);
             RefreshLooks();
             busy = false;
         }
@@ -607,12 +638,12 @@ namespace Mahjong
             {
                 // first tap: explain; Seeker and Firecracker arm right away (the next tap picks the target)
                 Disarm();
-                if (t == Talisman.Seeker || t == Talisman.Firecracker)
+                if (RunState.NeedsTarget(t))
                 {
                     armedTalisman = i; selectedSeal = i;
                     arm = t == Talisman.Seeker ? Arm.Seeker : Arm.Firecracker;
                     AudioManager.Play(Sfx.Arm, 0f);
-                    Toast(RunState.TalismanNames[(int)t] + ": tap " + (t == Talisman.Seeker ? "ANY tile, even a buried one" : "a board tile to blow it and its neighbours up"), 4f);
+                    Toast(RunState.TalismanNames[(int)t] + ": " + (t == Talisman.Seeker ? "tap any face-up tile, even a blocked one" : "tap any tile to burn it and its twin"), 4f);
                     RefreshSeals(); RefreshLooks();
                     return;
                 }
@@ -621,132 +652,113 @@ namespace Mahjong
                 RefreshSeals();
                 return;
             }
-            var changed = new List<int>();
-            string err = run.UseTalisman(i, -1, changed, out int gold);
+            var res = new PickResult();
+            string err = run.UseTalisman(i, -1, res, out PickResult seek);
             if (err != null) { Toast(err, 2f); AudioManager.Play(Sfx.Blocked); return; }
-            AfterTalisman(t, changed, gold);
+            AfterTalisman(t, res);
         }
 
-        void Firecracker(int tile)
+        void UseTargeted(int tile)
         {
             if (tile < 0) return;
-            int idx = armedTalisman;
-            var changed = new List<int>();
-            string err = run.UseTalisman(idx, tile, changed, out int gold);
-            if (err != null) { Toast(err, 2f); return; }
-            Vector2 at = ToFly(cam.WorldToScreenPoint(boardRoot.TransformPoint(boardPos[tile])));
-            StartCoroutine(Callout("BOOM!", at, MultCol, 34, 0.35f));
+            var t = run.Talismans[armedTalisman];
+            var res = new PickResult();
+            string err = run.UseTalisman(armedTalisman, tile, res, out PickResult seek);
+            if (err != null) { Toast(err, 2f); AudioManager.Play(Sfx.Blocked); return; }
+            arm = Arm.None; armedTalisman = -1; selectedSeal = -1;
+            RefreshSeals();
+            if (seek != null) { AudioManager.Play(Sfx.Seeker, 0f); RefreshHud(); StartCoroutine(Resolve(seek)); return; }
+            Vector2 at = TileScreen(tile);
+            StartCoroutine(Callout("BOOM!", at, Danger, 34, 0.35f));
             StartCoroutine(Burst(at, EmberCol, 14));
             StartCoroutine(Shake(0.3f));
-            foreach (int c in changed) views[c].Vanish(true);
-            AfterTalisman(Talisman.Firecracker, new List<int>(), gold);
             AudioManager.Play(Sfx.Bomb, 0f);
             AudioManager.Vibrate();
+            AfterTalisman(t, res);
         }
 
-        void AfterTalisman(Talisman t, List<int> changed, int gold)
+        void AfterTalisman(Talisman t, PickResult res)
         {
             arm = Arm.None; armedTalisman = -1; selectedSeal = -1;
+            foreach (int b in res.Burned) views[b].Vanish(true);
             shown.Clear(); shown.AddRange(run.Tray);
-            shownEnh.Clear(); shownEnh.AddRange(run.TrayEnh);
             DrawTray();
             RefreshLooks();
-            foreach (int c in changed) views[c].Pop();
             RefreshSeals();
-            BuildShelf();
             RefreshHud();
-            if (gold > 0) GoldPop(gold);
             switch (t)
             {
                 case Talisman.Firecracker: Say("BOOM! Cleaned that right up.", Mood.Smug, 2f, true); break;
-                case Talisman.EmberBrush: AudioManager.Play(Sfx.Wild, 0f); Say("Ember everywhere. Hot hot hot.", Mood.Happy, 2f, true); break;
-                case Talisman.JadeSeal: AudioManager.Play(Sfx.Sweep, 0f); Say("Jade! Polished and ready.", Mood.Happy, 2f, true); break;
-                case Talisman.GoldenTouch: AudioManager.Play(Sfx.Earn, 0f); Say("Gold tiles! Score them, get paid.", Mood.Smug, 2f, true); break;
+                case Talisman.Flare: AudioManager.Play(Sfx.Wild, 0f); Say("Light! Now you can see what you're digging into.", Mood.Happy, 2.4f, true); break;
+                case Talisman.Sweep: AudioManager.Play(Sfx.Sweep, 0f); Say("Clean rack. Fresh start.", Mood.Happy, 2f, true); break;
+                case Talisman.GoldenTouch: AudioManager.Play(Sfx.Earn, 0f); Say("Gold tiles! Dig them up, get paid.", Mood.Smug, 2f, true); break;
                 case Talisman.HourglassSand:
                     AudioManager.Play(Sfx.Wild, 0f); Say("Five more draws. Don't waste them.", Mood.Happy, 2f, true);
-                    StartCoroutine(FloatText("+5 DRAWS", ToFly(Scr(drawsText.rectTransform)) + Vector2.down * 22f, ChipsCol, 16, 40f));
-                    break;
-                case Talisman.GildedInk:
-                    {
-                        AudioManager.Play(Sfx.Earn, 0f);
-                        var g = run.LastGilded;
-                        int gi = g != null ? run.Jokers.IndexOf(g) : -1;
-                        if (gi >= 0 && gi < jokerViews.Count) { StartCoroutine(Bump(jokerViews[gi], 1.25f)); StartCoroutine(Burst(ToFly(Scr(jokerViews[gi])), GoldTitle, 12)); }
-                        Say(g != null ? g.Def.Name + " is " + RunState.EditionNames[(int)g.Edition] + " now. Fancy." : "Gilded!", Mood.Smug, 2.4f, true);
-                    }
-                    break;
-                case Talisman.ThunderDrum:
-                    AudioManager.Play(Sfx.Bomb, 0f); StartCoroutine(Shake(0.2f));
-                    Say("Chain x" + (run.Chain + 1) + " on your next meld!", Mood.Happy, 2.2f, true);
+                    StartCoroutine(FloatText("+5 DRAWS", ToFly(Scr(drawsText.rectTransform)) + Vector2.down * 22f, DrawCol, 16, 40f));
                     break;
             }
-            if (run.RoundComplete) { busy = true; StartCoroutine(AfterBoardCleared()); }
-            else if (run.Over) RunOver("Out of tiles");
         }
-
-        IEnumerator AfterBoardCleared() { yield return new WaitForSeconds(0.5f); RoundWon(); }
 
         // ================================================================ round flow
         IEnumerator HandIntro()
         {
             yield return new WaitForSeconds(0.05f);
-            var g = RunState.Def(run.Guardian);
+            bool g = run.IsGuardian;
             Vector2 mid = ToFly(Scr(center)) + new Vector2(0, 16);
-            var card = R("Intro", fly, Center, mid, new Vector2(320, g != null ? 188 : 150));
+            var card = R("Intro", fly, Center, mid, new Vector2(320, g ? 188 : 150));
             Sp(card, "panel_lacquer");
             var cg = card.gameObject.AddComponent<CanvasGroup>(); cg.blocksRaycasts = false;
-            var wind = R("Wind", card, new Vector2(0, 0.5f), new Vector2(46, g != null ? 22 : 8), new Vector2(46, 60));
+            var wind = R("Wind", card, new Vector2(0, 0.5f), new Vector2(46, g ? 22 : 8), new Vector2(46, 60));
             var wi = wind.gameObject.AddComponent<Image>(); wi.sprite = TileArt.Face(27 + Mathf.Min(run.Wind, 3)); wi.preserveAspect = true; wi.raycastTarget = false;
-            T(card, run.RoundTitle.ToUpperInvariant(), TileArt.CinzelBold, 17, GoldTitle, new Vector2(0.5f, 1), new Vector2(30, -30), new Vector2(220, 26));
-            T(card, "Score at least", TileArt.InterSemi, 11, Muted, new Vector2(0.5f, 1), new Vector2(30, -56), new Vector2(220, 16));
-            T(card, run.Target.ToString("N0"), TileArt.CinzelBold, 30, Ivory, new Vector2(0.5f, 1), new Vector2(30, -84), new Vector2(220, 38));
-            T(card, run.DrawsPerHand + " draws   ·   " + run.DiscardsPerHand + " discards   ·   reward $" + (g != null ? 5 : 3), TileArt.InterBold, 10.5f, GoldLight, new Vector2(0.5f, 1), new Vector2(30, -114), new Vector2(230, 16));
-            if (g != null)
+            T(card, (RunState.WindNames[Mathf.Min(run.Wind, 3)] + " Wind · Hand " + (run.Hand + 1)).ToUpperInvariant(), TileArt.CinzelBold, 16, GoldTitle, new Vector2(0.5f, 1), new Vector2(30, -30), new Vector2(220, 26));
+            T(card, "Dig down to the vault", TileArt.InterSemi, 11, Muted, new Vector2(0.5f, 1), new Vector2(30, -56), new Vector2(220, 16));
+            T(card, run.StartInTheWay + " tiles in the way", TileArt.CinzelBold, 22, Ivory, new Vector2(0.5f, 1), new Vector2(30, -84), new Vector2(220, 34));
+            T(card, run.DrawsPerHand + " draws   ·   " + run.Discards + " discards   ·   " + run.Capacity + " slots", TileArt.InterBold, 10.5f, GoldLight, new Vector2(0.5f, 1), new Vector2(30, -114), new Vector2(230, 16));
+            if (g)
             {
                 var rib = R("Guardian", card, new Vector2(0.5f, 0), new Vector2(0, 30), new Vector2(276, 40));
                 Sp(rib, "pill_mult");
-                T(rib, g.Name.ToUpperInvariant(), TileArt.CinzelBold, 12, Color.white, new Vector2(0.5f, 0.5f), new Vector2(0, 7), new Vector2(260, 16));
-                T(rib, g.Rule, TileArt.InterBold, 10.5f, GameUI.Hex("#f8dcd2"), new Vector2(0.5f, 0.5f), new Vector2(0, -8), new Vector2(260, 14));
-                Say(g.Taunt == "..." ? "Stone Face doesn't talk. Chains won't help here." : g.Name + ": \"" + g.Taunt + "\"", Mood.Shock, 4f, true);
+                T(rib, RunState.GuardianNames[(int)run.Guardian].ToUpperInvariant(), TileArt.CinzelBold, 12, Color.white, new Vector2(0.5f, 0.5f), new Vector2(0, 7), new Vector2(260, 16));
+                Fit(T(rib, RunState.GuardianRules[(int)run.Guardian], TileArt.InterBold, 10.5f, GameUI.Hex("#f8dcd2"), new Vector2(0.5f, 0.5f), new Vector2(0, -8), new Vector2(260, 14)), 8, 11);
+                Say(RunState.GuardianNames[(int)run.Guardian] + " guards this vault. " + RunState.GuardianRules[(int)run.Guardian] + ".", Mood.Shock, 4f, true);
                 AudioManager.Play(Sfx.Arm, 0f);
             }
             else if (run.Round == 1) Say(Any(LinesRunStart), Mood.Happy, 4f, true);
             else Say(Any(LinesHandStart), Mood.Smug, 3f, true);
             for (float t = 0; t < 0.18f; t += Time.deltaTime) { float k = t / 0.18f; card.localScale = Vector3.one * Mathf.Lerp(0.7f, 1f, k); cg.alpha = k; yield return null; }
             card.localScale = Vector3.one; cg.alpha = 1;
-            yield return new WaitForSeconds(g != null ? 2.2f : 1.4f);
+            yield return new WaitForSeconds(g ? 2.2f : 1.4f);
             for (float t = 0; t < 0.25f; t += Time.deltaTime) { float k = t / 0.25f; cg.alpha = 1 - k; card.anchoredPosition = mid + new Vector2(0, 30 * k); yield return null; }
             Destroy(card.gameObject);
         }
 
         void RoundWon()
         {
-            AudioManager.Play(Sfx.Win, 0f);
             AudioManager.Vibrate();
             busy = true;
             foreach (var v in views) if (v.gameObject.activeSelf) v.Vanish(true);
-            Say(Any(LinesWon), Mood.Happy, 3f, true);
+            foreach (var m in markers) m.enabled = false;
+            if (run.Round >= RunState.Rounds) { RunWon(); return; }
             StartCoroutine(CashOutScreen());
         }
 
-        /// <summary>Balatro-style cash out: each payout line ticks in, then on to the Tea House.</summary>
+        /// <summary>Cash out: each payout line ticks in, then on to the Tea House.</summary>
         IEnumerator CashOutScreen()
         {
             yield return new WaitForSeconds(0.6f);
+            int found = run.GoldThisHand;
             lastPayout = run.CashOut();
             var card = OpenOverlay(new Vector2(360, 150 + 30 * lastPayout.Count), "panel_lacquer");
-            T(card, run.RoundTitle.ToUpperInvariant(), TileArt.CinzelSemi, 11, GoldLight, new Vector2(0.5f, 1), new Vector2(0, -26), new Vector2(290, 16));
-            T(card, "HAND CLEARED", TileArt.CinzelBold, 24, GoldTitle, new Vector2(0.5f, 1), new Vector2(0, -52), new Vector2(290, 32));
-            int total = 0;
+            T(card, RoundTitle.ToUpperInvariant(), TileArt.CinzelSemi, 11, GoldLight, new Vector2(0.5f, 1), new Vector2(0, -26), new Vector2(290, 16));
+            T(card, "VAULT OPENED", TileArt.CinzelBold, 24, GoldTitle, new Vector2(0.5f, 1), new Vector2(0, -52), new Vector2(290, 32));
             for (int i = 0; i < lastPayout.Count; i++)
             {
                 var (label, amount) = lastPayout[i];
-                total += amount;
                 float y = -92 - 30 * i;
                 var row = R("Row", card, new Vector2(0.5f, 1), new Vector2(0, y), new Vector2(276, 26));
                 Sp(row, "inset");
                 T(row, label, TileArt.InterSemi, 13, Ivory, new Vector2(0, 0.5f), new Vector2(84, 0), new Vector2(150, 22), TextAnchor.MiddleLeft);
-                T(row, "+$" + amount, TileArt.CinzelBold, 15, GoldTitle, new Vector2(1, 0.5f), new Vector2(-40, 0), new Vector2(70, 22), TextAnchor.MiddleRight);
+                T(row, amount > 0 ? "+$" + amount : "$" + found, TileArt.CinzelBold, 15, GoldTitle, new Vector2(1, 0.5f), new Vector2(-40, 0), new Vector2(70, 22), TextAnchor.MiddleRight);
                 row.localScale = Vector3.zero;
                 StartCoroutine(PopIn(row, 0.12f * i));
             }
@@ -761,11 +773,11 @@ namespace Mahjong
             busy = true;
             arm = Arm.None;
             AudioManager.Play(Sfx.Lose, 0f);
-            bool tray = title.StartsWith("Tray");
-            Say(Any(tray ? LinesLostTray : LinesLostDraws), Mood.Sad, 6f, true);
-            string why = tray ? "No meld for the last tile." : title.StartsWith("Out of draws") ? "The target was " + run.Target.ToString("N0") + "." : "The board ran out before the target.";
+            bool rack = title.StartsWith("Rack");
+            Say(Any(rack ? LinesLostTray : LinesLostDraws), Mood.Sad, 6f, true);
+            string why = rack ? "No twin for the last tile." : title.StartsWith("Out of draws") ? run.InTheWayCount + " tiles were still in the way." : "No free tiles left on the board.";
             Modal(title, why, Mood.Sad,
-                new[] { ("Reached", run.RoundTitle), ("Total score", run.TotalScore.ToString("N0")), ("Best meld", run.BestMeld > 0 ? run.BestMeldName + " " + run.BestMeld.ToString("N0") : "-") },
+                new[] { ("Reached", RoundTitle), ("Vaults opened", run.VaultsOpened + " / " + RunState.Rounds), ("Treasure dug up", "$" + run.TreasureThisRun) },
                 ("NEW RUN", "btn_gold", (Action)(() => { CloseOverlay(); NewRun(); })),
                 ("MAIN MENU", "btn_ink", (Action)(() => { CloseOverlay(); game.ShowMainMenu(); })));
         }
@@ -776,9 +788,9 @@ namespace Mahjong
             AudioManager.Play(Sfx.Win, 0f);
             AudioManager.Vibrate();
             StartCoroutine(Shake(0.5f));
-            Say("You beat the Jade Emperor! I'm... actually impressed.", Mood.Happy, 6f, true);
-            Modal("Run complete!", "All four Winds cleared.", Mood.Happy,
-                new[] { ("Total score", run.TotalScore.ToString("N0")), ("Best meld", run.BestMeldName + " " + run.BestMeld.ToString("N0")), ("Jokers", run.Jokers.Count.ToString()) },
+            Say("You cracked the Jade Emperor's vault! I'm... actually impressed.", Mood.Happy, 6f, true);
+            Modal("Run complete!", "All twelve vaults opened.", Mood.Happy,
+                new[] { ("Vaults opened", run.VaultsOpened.ToString()), ("Treasure dug up", "$" + run.TreasureThisRun), ("Tools", run.Tools.Count.ToString()) },
                 ("NEW RUN", "btn_gold", (Action)(() => { CloseOverlay(); NewRun(); })),
                 ("MAIN MENU", "btn_ink", (Action)(() => { CloseOverlay(); game.ShowMainMenu(); })));
         }
@@ -787,8 +799,8 @@ namespace Mahjong
         {
             if (!active || overlay.gameObject.activeSelf) return;
             Disarm();
-            Modal("Paused", run.RoundTitle, Mood.Smug,
-                new[] { ("Score", run.Score.ToString("N0") + " / " + run.Target.ToString("N0")), ("Draws left", run.Draws.ToString()), ("Discards left", run.Discards.ToString()) },
+            Modal("Paused", RoundTitle, Mood.Smug,
+                new[] { ("In the way", run.InTheWayCount + " tiles"), ("Draws left", run.Draws.ToString()), ("Discards left", run.Discards.ToString()) },
                 ("RESUME", "btn_gold", (Action)CloseOverlay),
                 ("HOW TO PLAY", "btn_ink", (Action)(() => { CloseOverlay(); ShowRules(); })),
                 ("ABANDON RUN", "btn_red", (Action)(() => { CloseOverlay(); game.ShowMainMenu(); })));
@@ -817,10 +829,10 @@ namespace Mahjong
             var fi = face.gameObject.AddComponent<Image>(); fi.sprite = TileArt.Face(31); fi.preserveAspect = true; fi.raycastTarget = false;
             var title = T(top, "ZHONG'S TEA HOUSE", TileArt.CinzelBold, 18, GoldTitle, new Vector2(0, 0.5f), new Vector2(56, 7), new Vector2(300, 24), TextAnchor.MiddleLeft);
             title.rectTransform.pivot = new Vector2(0, 0.5f);
-            var sub = Fit(T(top, shopLine ?? "Buy, sell and arrange: Jokers fire in order.", TileArt.InterSemi, 10.5f, GoldLight, new Vector2(0, 0.5f), new Vector2(56, -11), new Vector2(400, 14), TextAnchor.MiddleLeft), 7, 11);
+            var sub = Fit(T(top, shopLine ?? "Tools for the dig, Talismans for emergencies.", TileArt.InterSemi, 10.5f, GoldLight, new Vector2(0, 0.5f), new Vector2(56, -11), new Vector2(400, 14), TextAnchor.MiddleLeft), 7, 11);
             shopSub = sub;
             sub.rectTransform.pivot = new Vector2(0, 0.5f);
-            Btn(top, "NEXT HAND", "btn_gold", Ink, new Vector2(1, 0.5f), new Vector2(-86, 0), new Vector2(156, 42), NextRound);
+            Btn(top, "NEXT DIG", "btn_gold", Ink, new Vector2(1, 0.5f), new Vector2(-86, 0), new Vector2(156, 42), NextRound);
             var gp = R("Gold", top, new Vector2(1, 0.5f), new Vector2(-220, 0), new Vector2(84, 38));
             Sp(gp, "pill_dark");
             Sp(R("Coin", gp, new Vector2(0, 0.5f), new Vector2(18, 0), new Vector2(20, 20)), "icon_coin", null, false);
@@ -842,21 +854,6 @@ namespace Mahjong
                 var pos = new Vector2(x0 + i * (cw + cg), -38 - ch / 2f);
                 var card = ItemCard(sale, item, pos, new Vector2(cw, ch), new Vector2(0.5f, 1));
                 if (item.Sold) card.GetComponent<Image>().color = new Color(1, 1, 1, 0.3f);
-                if (!item.Sold && !item.IsScroll && !item.IsTalisman && !item.IsRack)
-                {
-                    var gain = run.ResonanceIfBought(item.Joker);
-                    if (gain.Count > 0)
-                    {
-                        // this Joker would switch a resonance on (or up): say so right on the card
-                        var hp = R("ResHint", sale, new Vector2(0.5f, 1), new Vector2(pos.x, -38), new Vector2(cw - 6, 17));
-                        Sp(hp, "tag", ResColor(gain[0].Value));
-                        string ht = "MAKES " + gain[0].Key + " " + RunState.ResLabel(gain[0].Value) + (gain.Count > 1 ? " +" + (gain.Count - 1) : "");
-                        var tt = T(hp, ht, TileArt.InterBold, 8.5f, Ink, Center, Vector2.zero, new Vector2(cw - 10, 14));
-                        tt.resizeTextForBestFit = true; tt.resizeTextMinSize = 6; tt.resizeTextMaxSize = 9;
-                        string why = string.Join("\n", gain.ConvertAll(g => g.Key + " " + RunState.ResLabel(g.Value) + ": " + RunState.ResDesc(g.Key, g.Value)).ToArray());
-                        GameUI.Clickable(hp, () => Toast("Buying this Resonates:\n" + why, 4f));
-                    }
-                }
                 bool afford = run.Gold >= item.Price;
                 int idx = i;
                 Btn(sale, item.Sold ? "SOLD" : "BUY  $" + item.Price, item.Sold || !afford ? "btn_ink" : "btn_gold", item.Sold || !afford ? Muted : Ink,
@@ -865,52 +862,40 @@ namespace Mahjong
             Btn(sale, "REROLL  $" + run.RerollCost, run.CanReroll ? "btn_jade" : "btn_ink", run.CanReroll ? Color.white : Muted,
                 new Vector2(0.5f, 0), new Vector2(0, 21), new Vector2(170, 34), RerollShop);
 
-            // right: your jokers, rack, talismans
+            // right: your tools, rack, talismans
             var mine = R("Mine", root, new Vector2(1, 1), new Vector2(0, -64), new Vector2(336, 300), new Vector2(1, 1));
             Sp(mine, "panel_ink");
             mine.localScale = Vector3.one * fit;
-            T(mine, "YOUR JOKERS  " + run.Jokers.Count + "/" + RunState.MaxJokers + "  ·  FIRE LEFT TO RIGHT", TileArt.InterBold, 9, Gold, new Vector2(0.5f, 1), new Vector2(0, -14), new Vector2(320, 12));
+            T(mine, "YOUR TOOLS  " + run.Tools.Count + "/" + RunState.MaxTools, TileArt.InterBold, 9, Gold, new Vector2(0.5f, 1), new Vector2(0, -14), new Vector2(320, 12));
             const float jw = 60f, jh = 84f, jg = 5f;
-            float jx0 = -((RunState.MaxJokers - 1) * (jw + jg)) / 2f;
-            for (int i = 0; i < RunState.MaxJokers; i++)
+            float jx0 = -((RunState.MaxTools - 1) * (jw + jg)) / 2f;
+            for (int i = 0; i < RunState.MaxTools; i++)
             {
                 var pos = new Vector2(jx0 + i * (jw + jg), -34 - jh / 2f);
-                if (i >= run.Jokers.Count) { Sp(R("Empty", mine, new Vector2(0.5f, 1), pos, new Vector2(jw, jh)), "card_empty"); continue; }
-                var card = JokerCard(mine, run.Jokers[i], pos, new Vector2(jw, jh), i == shopSelected, new Vector2(0.5f, 1));
+                if (i >= run.Tools.Count) { Sp(R("Empty", mine, new Vector2(0.5f, 1), pos, new Vector2(jw, jh)), "card_empty"); continue; }
+                var card = ToolCard(mine, run.Tools[i], pos, new Vector2(jw, jh), i == shopSelected, new Vector2(0.5f, 1));
                 int k = i;
-                GameUI.Clickable(card, () => { shopSelected = shopSelected == k ? -1 : k; RefreshShop(); if (shopSelected >= 0) Toast(JokerBlurb(run.Jokers[k]), 3.5f); });
+                GameUI.Clickable(card, () => { shopSelected = shopSelected == k ? -1 : k; RefreshShop(); if (shopSelected >= 0) Toast(ToolBlurb(run.Tools[k]), 3.5f); });
             }
-            if (shopSelected >= 0 && shopSelected < run.Jokers.Count)
-            {
-                Btn(mine, "<", "btn_ink", GoldLight, new Vector2(0.5f, 1), new Vector2(-104, -146), new Vector2(56, 34), () => MoveSelected(-1));
-                Btn(mine, ">", "btn_ink", GoldLight, new Vector2(0.5f, 1), new Vector2(-42, -146), new Vector2(56, 34), () => MoveSelected(1));
-                Btn(mine, "SELL  $" + run.Jokers[shopSelected].SellValue, "btn_red", Color.white, new Vector2(0.5f, 1), new Vector2(64, -146), new Vector2(140, 34), SellSelected);
-            }
-            else
-            {
-                var rr = R("Resonance", mine, new Vector2(0.5f, 1), new Vector2(0, -144), new Vector2(312, 20));
-                ResonancePills(rr, 312f, 4);
-            }
+            if (shopSelected >= 0 && shopSelected < run.Tools.Count)
+                Btn(mine, "SELL  $" + run.Tools[shopSelected].SellValue, "btn_red", Color.white, new Vector2(0.5f, 1), new Vector2(0, -146), new Vector2(160, 34), SellSelected);
+            else T(mine, "Tap a tool to read it or sell it", TileArt.InterSemi, 9.5f, Muted, new Vector2(0.5f, 1), new Vector2(0, -144), new Vector2(300, 14));
 
-            T(mine, "YOUR RACK  " + run.Rack.Count + " SLOTS", TileArt.InterBold, 9, Gold, new Vector2(0.5f, 1), new Vector2(0, -170), new Vector2(320, 12));
+            T(mine, "YOUR RACK  " + run.RackSlots + " SLOTS", TileArt.InterBold, 9, Gold, new Vector2(0.5f, 1), new Vector2(0, -170), new Vector2(320, 12));
             var rk = R("Rack", mine, new Vector2(0.5f, 1), new Vector2(0, -206), new Vector2(312, 52));
             Sp(rk, "rack");
-            float sw = 30, sg = 5, sx0 = -((run.Rack.Count - 1) * (sw + sg)) / 2f;
-            for (int i = 0; i < run.Rack.Count; i++)
+            int slotsShown = run.RackSlots + run.Count(ToolId.DeepPockets);
+            float sw = 30, sg = 5, sx0 = -((slotsShown - 1) * (sw + sg)) / 2f;
+            for (int i = 0; i < slotsShown; i++)
             {
                 var sl = R("Slot", rk, Center, new Vector2(sx0 + i * (sw + sg), 1), new Vector2(sw, 38));
-                Sp(sl, "slot");
-                if (run.Rack[i] != SlotKind.Plain)
-                {
-                    Sp(R("Rim", sl, Center, Vector2.zero, new Vector2(sw + 4, 42)), "card_select", SlotTints[(int)run.Rack[i]]);
-                    Sp(R("Gem", sl, Center, Vector2.zero, new Vector2(12, 12)), "gem", SlotTints[(int)run.Rack[i]], false);
-                }
+                Sp(sl, "slot", i >= run.RackSlots ? JadeCol : (Color?)null);
             }
 
             T(mine, "TALISMANS", TileArt.InterBold, 9, Gold, new Vector2(0.5f, 1), new Vector2(0, -248), new Vector2(120, 12));
-            for (int i = 0; i < run.TalismanSlots; i++)
+            for (int i = 0; i < RunState.MaxTalismans; i++)
             {
-                var s2 = R("Seal", mine, new Vector2(0.5f, 1), new Vector2(-(run.TalismanSlots - 1) * 23 + i * 46, -274), new Vector2(36, 36));
+                var s2 = R("Seal", mine, new Vector2(0.5f, 1), new Vector2(-(RunState.MaxTalismans - 1) * 23 + i * 46, -274), new Vector2(36, 36));
                 bool has = i < run.Talismans.Count;
                 Sp(s2, has ? "seal" : "seal_empty", null, false);
                 if (has)
@@ -924,46 +909,29 @@ namespace Mahjong
         void BuyItem(int i)
         {
             var item = run.Shop[i];
-            bool scroll = item.IsScroll, tal = item.IsTalisman;
-            var gain = !scroll && !tal && !item.IsRack ? run.ResonanceIfBought(item.Joker) : new List<KeyValuePair<string, int>>();
             string err = run.Buy(i);
             if (err != null) { Toast(err, 2f); AudioManager.Play(Sfx.Blocked); if (err.StartsWith("Not enough")) Say(Any(LinesBroke), Mood.Sad, 2.4f, true); return; }
             AudioManager.Play(Sfx.Earn, 0f);
-            if (gain.Count > 0)
-            {
-                Say("Resonance! " + gain[0].Key + " " + RunState.ResLabel(gain[0].Value) + ": " + RunState.ResDesc(gain[0].Key, gain[0].Value), Mood.Smug, 3.6f, true);
-                AudioManager.Play(Sfx.Wild, 0.05f);
-            }
-            else Say(item.IsRack ? "A finer rack for a finer player." : Any(scroll ? LinesScroll : tal ? LinesTalisman : LinesBuy), Mood.Happy, 2.4f, true);
-            BuildShelf(); RefreshSeals();
-            if (gain.Count > 0) BuildSlots();   // HOARD II adds a slot
-            if (item.IsRack) BuildSlots();
+            Say(item.IsSlot ? "A bigger rack for a bigger dig." : Any(item.IsTalisman ? LinesTalisman : LinesBuy), Mood.Happy, 2.4f, true);
+            BuildShelf(); RefreshSeals(); BuildSlots();
             RefreshShop();
         }
 
         void SellSelected()
         {
-            if (shopSelected < 0 || shopSelected >= run.Jokers.Count) return;
+            if (shopSelected < 0 || shopSelected >= run.Tools.Count) return;
             run.Sell(shopSelected);
             shopSelected = -1;
             AudioManager.Play(Sfx.Undo, 0f);
             Say(Any(LinesSell), Mood.Smug, 2.2f, true);
-            BuildShelf();
-            RefreshShop();
-        }
-
-        void MoveSelected(int dir)
-        {
-            if (shopSelected < 0) return;
-            shopSelected = run.Move(shopSelected, dir);
-            AudioManager.Play(Sfx.Tap, 0f);
-            BuildShelf();
+            BuildShelf(); BuildSlots();
             RefreshShop();
         }
 
         void RerollShop()
         {
-            if (!run.Reroll()) { Toast("Not enough gold to reroll", 2f); AudioManager.Play(Sfx.Blocked); Say(Any(LinesBroke), Mood.Sad, 2.4f, true); return; }
+            if (!run.CanReroll) { Toast("Not enough gold to reroll", 2f); AudioManager.Play(Sfx.Blocked); Say(Any(LinesBroke), Mood.Sad, 2.4f, true); return; }
+            run.Reroll();
             AudioManager.Play(Sfx.Shuffle, 0f);
             RefreshShop();
         }
@@ -978,34 +946,46 @@ namespace Mahjong
         void ShowRules()
         {
             var card = OpenOverlay(new Vector2(756, 360), "panel_ink");
-            T(card, "HOW TO PLAY", TileArt.CinzelBold, 20, GoldTitle, new Vector2(0.5f, 1), new Vector2(0, -26), new Vector2(300, 28));
-            var leftCol = R("Melds", card, new Vector2(0, 1), new Vector2(194, -190), new Vector2(356, 300));
-            T(leftCol, "MELDS  (Chips x Mult)", TileArt.InterBold, 10, Gold, new Vector2(0.5f, 1), new Vector2(0, -8), new Vector2(340, 14));
-            int[][] examples = { new[] { 13, 13 }, new[] { 2, 3, 4 }, new[] { 27, 28, 29 }, new[] { 31, 32, 33 } };
-            for (int m = 0; m < 4; m++)
+            T(card, "HOW TO DIG", TileArt.CinzelBold, 20, GoldTitle, new Vector2(0.5f, 1), new Vector2(0, -26), new Vector2(300, 28));
+            var leftCol = R("Legend", card, new Vector2(0, 1), new Vector2(194, -190), new Vector2(356, 300));
+            T(leftCol, "WHAT'S IN THE GROUND", TileArt.InterBold, 10, Gold, new Vector2(0.5f, 1), new Vector2(0, -8), new Vector2(340, 14));
+            var legend = new (string sprite, int kind, Enh enh, string name, string desc, Color col)[]
             {
-                var row = R("Meld" + m, leftCol, new Vector2(0.5f, 1), new Vector2(0, -44 - m * 50), new Vector2(348, 44));
+                ("tile_vault", -1, Enh.None, "The vault", "Dig to it and tap it to win the hand", GoldTitle),
+                ("tile_back", -1, Enh.None, "Face-down", "Something's on top. Flips when uncovered", Ivory),
+                ("", 13, Enh.Gold, "Gold / Jade / Ember", "+$1  ·  a draw back  ·  burns a pair nearby", EnhCols[3]),
+                ("tile_rubble", -1, Enh.None, "Rubble", "No twin. Clogs the rack: discard it", Muted),
+            };
+            for (int m = 0; m < legend.Length; m++)
+            {
+                var L = legend[m];
+                var row = R("Row" + m, leftCol, new Vector2(0.5f, 1), new Vector2(0, -44 - m * 50), new Vector2(348, 44));
                 Sp(row, "inset");
-                for (int k = 0; k < examples[m].Length; k++)
+                if (L.kind >= 0)
                 {
-                    var ti = R("Tile", row, new Vector2(0, 0.5f), new Vector2(22 + k * 25, 0), new Vector2(24, 32));
-                    var im = ti.gameObject.AddComponent<Image>(); im.sprite = TileArt.Face(examples[m][k]); im.preserveAspect = true; im.raycastTarget = false;
+                    for (int e = 1; e <= 3; e++)
+                    {
+                        var ti = R("Tile", row, new Vector2(0, 0.5f), new Vector2(22 + (e - 1) * 25, 0), new Vector2(24, 32));
+                        var im = ti.gameObject.AddComponent<Image>(); im.sprite = TileArt.Face(L.kind + e); im.preserveAspect = true; im.raycastTarget = false;
+                        var tn = R("Tint", ti, Center, Vector2.zero, new Vector2(24, 32));
+                        var tim = tn.gameObject.AddComponent<Image>(); tim.sprite = TileArt.TileTint; tim.preserveAspect = true; tim.color = EnhTints[e]; tim.raycastTarget = false;
+                    }
                 }
-                var meld = (Meld)m;
-                T(row, RunState.MeldNames[m] + "  <size=10>LV " + run.MeldLevel[m] + "</size>", TileArt.CinzelBold, 13, MeldCol[m], new Vector2(0, 0.5f), new Vector2(165, 8), new Vector2(150, 18), TextAnchor.MiddleLeft);
-                T(row, RunState.MeldDescs[m], TileArt.InterSemi, 10, Muted, new Vector2(0, 0.5f), new Vector2(165, -9), new Vector2(150, 14), TextAnchor.MiddleLeft);
-                var pr = R("Score", row, new Vector2(1, 0.5f), new Vector2(-38, 0), new Vector2(64, 26));
-                Sp(pr, "pill_dark");
-                T(pr, run.MeldBaseChips(meld) + " x " + run.MeldBaseMult(meld), TileArt.CinzelBold, 11, Ivory, Center, Vector2.zero, new Vector2(62, 20));
+                else
+                {
+                    var ti = R("Tile", row, new Vector2(0, 0.5f), new Vector2(34, 0), new Vector2(26, 34));
+                    var im = ti.gameObject.AddComponent<Image>(); im.sprite = S(L.sprite); im.preserveAspect = true; im.raycastTarget = false;
+                }
+                T(row, L.name, TileArt.CinzelBold, 13, L.col, new Vector2(0, 0.5f), new Vector2(165, 8), new Vector2(150, 18), TextAnchor.MiddleLeft);
+                Fit(T(row, L.desc, TileArt.InterSemi, 10, Muted, new Vector2(0, 0.5f), new Vector2(195, -9), new Vector2(210, 14), TextAnchor.MiddleLeft), 7, 10);
             }
             var rightCol = R("Rules", card, new Vector2(1, 1), new Vector2(-194, -186), new Vector2(356, 300));
             float y = -4;
-            Para(rightCol, "Tap a free tile: it flies into your <b>rack</b>. If it completes a meld there, the meld clears and scores. A full rack with no meld ends the run.", ref y, 42);
-            Para(rightCol, "<color=#93b9ea><b>Chips</b></color> = meld + tile values. <color=#f08f76><b>Mult</b></color> = meld + 1 per tile left waiting. <b>Pure</b> (one suit) x2. <b>Chain</b> (melds back-to-back) x2, x3...", ref y, 42);
-            Para(rightCol, "Limited <b>draws</b> and 2 <b>discards</b> per hand. <b>Tip:</b> don't just pair as you go. Hold tiles that have partners, then clear melds back-to-back.", ref y, 42);
-            Para(rightCol, "<color=#f0cd6c><b>Jokers</b></color> fire in order after each meld. <color=#7fd3ad>Jade</color>, <color=#f0985e>Ember</color>, <color=#f3d57c>Gold</color> tiles and special <b>rack slots</b> add bonuses. <color=#efc865>Talismans</color> are one-use tricks.", ref y, 42);
-            Para(rightCol, "Every third hand is a <color=#f08f76><b>Guardian</b></color> with a nasty rule.", ref y, 18);
-            Para(rightCol, "<color=#f0cd6c><b>Resonance</b></color>: Jokers that share a tag power each other up. 2 of a tag = II, 3 = III.", ref y, 30);
+            Para(rightCol, "A gold <b>marker</b> floats over the <color=#f0cd6c><b>vault</b></color> at the bottom of the board. Dig a way down and tap it before your <b>draws</b> run out.", ref y, 42);
+            Para(rightCol, "Tap a free tile: it goes into your <b>rack</b>. Two identical tiles in the rack clear each other. A full rack ends the run.", ref y, 42);
+            Para(rightCol, "Plan ahead: only take tiles whose twin you can reach. <b>Discards</b> (2 per hand) throw a rack tile away.", ref y, 30);
+            Para(rightCol, "<color=#f0cd6c><b>Tools</b></color> help all run long. <color=#efc865>Talismans</color> are one-use tricks. Both come from Zhong's Tea House.", ref y, 30);
+            Para(rightCol, "Every third hand a <color=#f08f76><b>Guardian</b></color> changes the dig: darkness, decoys, ice, rockfalls...", ref y, 30);
             Btn(card, "GOT IT", "btn_gold", Ink, new Vector2(0.5f, 0), new Vector2(0, 32), new Vector2(180, 42), ShowStarter);
         }
 
@@ -1099,7 +1079,7 @@ namespace Mahjong
 
         void GoldPop(int amount)
         {
-            StartCoroutine(FloatText("+$" + amount, ToFly(Scr(goldText.rectTransform)) + Vector2.down * 22f, GoldTitle, 17, 36f));
+            if (amount > 0) StartCoroutine(FloatText("+$" + amount, ToFly(Scr(goldText.rectTransform)) + Vector2.down * 22f, GoldTitle, 17, 36f));
             StartCoroutine(Bump(goldText.transform.parent as RectTransform, 1.2f));
             AudioManager.Play(Sfx.Earn, 0.05f);
         }
@@ -1159,7 +1139,7 @@ namespace Mahjong
             ApplySafeArea();
         }
 
-        /// <summary>Left: the hand (wind, guardian rule, target), round score, Chips x Mult, draws, gold, discard, menu.</summary>
+        /// <summary>Left: the hand (wind, guardian rule, goal), tiles in the vault's way, draws, gold, discard, menu.</summary>
         void BuildLeftPanel()
         {
             leftPanel = R("Left", safe, new Vector2(0, 0.5f), new Vector2(8, 0), new Vector2(200, 374), new Vector2(0, 0.5f));
@@ -1174,46 +1154,37 @@ namespace Mahjong
             subText.rectTransform.pivot = new Vector2(0, 0.5f);
             ruleText = Fit(T(blind, "", TileArt.InterSemi, 9f, GameUI.Hex("#f6c2b2"), new Vector2(0, 1), new Vector2(56, -58), new Vector2(124, 24), TextAnchor.UpperLeft), 7, 9);
             ruleText.rectTransform.pivot = new Vector2(0, 0.5f); ruleText.horizontalOverflow = HorizontalWrapMode.Wrap;
-            T(blind, "SCORE AT LEAST", TileArt.InterBold, 8.5f, GoldLight, new Vector2(0.5f, 0), new Vector2(0, 36), new Vector2(170, 12));
-            targetText = Fit(T(blind, "", TileArt.CinzelBold, 20, Ivory, new Vector2(0.5f, 0), new Vector2(0, 17), new Vector2(170, 26)), 11, 20);
+            T(blind, "GOAL", TileArt.InterBold, 8.5f, GoldLight, new Vector2(0.5f, 0), new Vector2(0, 36), new Vector2(170, 12));
+            targetText = Fit(T(blind, "OPEN THE VAULT", TileArt.CinzelBold, 16, Ivory, new Vector2(0.5f, 0), new Vector2(0, 17), new Vector2(170, 24)), 10, 16);
             targetText.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.5f);
 
-            var well = R("Score", leftPanel, new Vector2(0.5f, 1), new Vector2(0, -156), new Vector2(188, 60));
+            var well = R("Way", leftPanel, new Vector2(0.5f, 1), new Vector2(0, -160), new Vector2(188, 68));
             Sp(well, "inset");
-            T(well, "ROUND SCORE", TileArt.InterBold, 8.5f, Muted, new Vector2(0.5f, 1), new Vector2(0, -9), new Vector2(170, 12));
-            scoreText = Fit(T(well, "0", TileArt.CinzelBold, 24, Ivory, Center, new Vector2(0, 2), new Vector2(180, 30)), 12, 24);
+            wayLabel = T(well, "IN THE WAY", TileArt.InterBold, 8.5f, Muted, new Vector2(0.5f, 1), new Vector2(0, -9), new Vector2(170, 12));
+            scoreText = Fit(T(well, "0", TileArt.CinzelBold, 26, Ivory, Center, new Vector2(0, 1), new Vector2(180, 32)), 12, 26);
             scoreText.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.6f);
-            var track = R("Track", well, new Vector2(0.5f, 0), new Vector2(0, 9), new Vector2(170, 9));
+            var track = R("Track", well, new Vector2(0.5f, 0), new Vector2(0, 10), new Vector2(170, 9));
             Sp(track, "bar_track");
             var fillRt = R("Fill", track, new Vector2(0, 0), Vector2.zero, Vector2.zero, new Vector2(0, 0.5f));
             fillRt.anchorMin = Vector2.zero; fillRt.anchorMax = new Vector2(0, 1); fillRt.offsetMin = Vector2.zero; fillRt.offsetMax = Vector2.zero;
             barFill = Sp(fillRt, "bar_fill");
+            GameUI.Clickable(well, () => Toast(run.InTheWayCount + " tiles still stand between you and the vault", 2.5f));
 
-            var chips = R("Chips", leftPanel, new Vector2(0.5f, 1), new Vector2(-47, -210), new Vector2(84, 36));
-            Sp(chips, "pill_chips");
-            chipsText = Fit(T(chips, "0", TileArt.CinzelBold, 18, Color.white, Center, new Vector2(0, 1), new Vector2(80, 30)), 10, 18);
-            chipsText.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.45f);
-            T(leftPanel, "x", TileArt.CinzelBold, 16, GoldLight, new Vector2(0.5f, 1), new Vector2(0, -209), new Vector2(16, 24));
-            var mult = R("Mult", leftPanel, new Vector2(0.5f, 1), new Vector2(47, -210), new Vector2(84, 36));
-            Sp(mult, "pill_mult");
-            multText = Fit(T(mult, "0", TileArt.CinzelBold, 18, Color.white, Center, new Vector2(0, 1), new Vector2(80, 30)), 10, 18);
-            multText.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.45f);
-
-            var draws = R("Draws", leftPanel, new Vector2(0.5f, 1), new Vector2(-47, -254), new Vector2(88, 40));
+            var draws = R("Draws", leftPanel, new Vector2(0.5f, 1), new Vector2(-47, -222), new Vector2(88, 44));
             Sp(draws, "pill_dark");
             Sp(R("Icon", draws, new Vector2(0, 0.5f), new Vector2(17, 0), new Vector2(18, 18)), "icon_draw", null, false);
-            drawsText = Fit(T(draws, "0", TileArt.CinzelBold, 18, Ivory, Center, new Vector2(10, 5), new Vector2(56, 22)), 10, 18);
-            T(draws, "DRAWS", TileArt.InterBold, 7.5f, Muted, Center, new Vector2(10, -11), new Vector2(56, 10));
-            var gold = R("Gold", leftPanel, new Vector2(0.5f, 1), new Vector2(47, -254), new Vector2(88, 40));
+            drawsText = Fit(T(draws, "0", TileArt.CinzelBold, 19, Ivory, Center, new Vector2(10, 6), new Vector2(56, 24)), 10, 19);
+            T(draws, "DRAWS", TileArt.InterBold, 7.5f, Muted, Center, new Vector2(10, -12), new Vector2(56, 10));
+            var gold = R("Gold", leftPanel, new Vector2(0.5f, 1), new Vector2(47, -222), new Vector2(88, 44));
             Sp(gold, "pill_dark");
             Sp(R("Coin", gold, new Vector2(0, 0.5f), new Vector2(17, 0), new Vector2(20, 20)), "icon_coin", null, false);
-            goldText = Fit(T(gold, "$4", TileArt.CinzelBold, 18, GoldTitle, Center, new Vector2(10, 5), new Vector2(56, 22)), 10, 18);
-            T(gold, "GOLD", TileArt.InterBold, 7.5f, Muted, Center, new Vector2(10, -11), new Vector2(56, 10));
+            goldText = Fit(T(gold, "$4", TileArt.CinzelBold, 19, GoldTitle, Center, new Vector2(10, 6), new Vector2(56, 24)), 10, 19);
+            foundText = Fit(T(gold, "GOLD", TileArt.InterBold, 7.5f, Muted, Center, new Vector2(10, -12), new Vector2(60, 10)), 6, 8);
 
-            discardBtn = R("Discard", leftPanel, new Vector2(0.5f, 1), new Vector2(0, -302), new Vector2(182, 44));
+            discardBtn = R("Discard", leftPanel, new Vector2(0.5f, 1), new Vector2(0, -280), new Vector2(182, 46));
             discardImg = Sp(discardBtn, "btn_red");
             Sp(R("Icon", discardBtn, new Vector2(0, 0.5f), new Vector2(26, 2), new Vector2(18, 18)), "icon_discard", null, false);
-            discardText = Fit(T(discardBtn, "DISCARD  3", TileArt.CinzelBold, 13, Color.white, Center, new Vector2(10, 2), new Vector2(140, 26)), 9, 13);
+            discardText = Fit(T(discardBtn, "DISCARD  2", TileArt.CinzelBold, 13, Color.white, Center, new Vector2(10, 2), new Vector2(140, 26)), 9, 13);
             GameUI.Clickable(discardBtn, OnDiscardButton);
 
             var menu = R("Menu", leftPanel, new Vector2(0, 0), new Vector2(26, 24), new Vector2(36, 36));
@@ -1226,47 +1197,35 @@ namespace Mahjong
             runText.horizontalOverflow = HorizontalWrapMode.Wrap;
         }
 
-        /// <summary>Right: the Jokers (2 x 3 grid, fired in reading order) and the Talisman seals in the sixth cell.</summary>
+        /// <summary>Right: the Tools (2 x 3 grid) and the Talisman seals in the sixth cell.</summary>
         void BuildRightPanel()
         {
             rightPanel = R("Right", safe, new Vector2(1, 0.5f), new Vector2(-8, 0), new Vector2(196, 374), new Vector2(1, 0.5f));
             Sp(rightPanel, "panel_ink");
-            jokerCount = T(rightPanel, "JOKERS", TileArt.InterBold, 9.5f, Gold, new Vector2(0.5f, 1), new Vector2(0, -15), new Vector2(180, 14));
-            shelf = R("Jokers", rightPanel, new Vector2(0.5f, 1), new Vector2(0, -28), new Vector2(170, 310), new Vector2(0.5f, 1));
-            resRow = R("Resonance", rightPanel, new Vector2(0.5f, 0), new Vector2(0, 21), new Vector2(178, 20));
-        }
-
-        void ApplySafeArea()
-        {
-            lastSafe = Screen.safeArea; lastSafeW = Screen.width; lastSafeH = Screen.height;
-            if (Screen.width <= 0 || Screen.height <= 0) return;
-            // wide phones scale by height; squarer screens (tablets) by width so both side panels always fit
-            canvas.GetComponent<CanvasScaler>().matchWidthOrHeight = (float)Screen.width / Screen.height >= 844f / 390f ? 1f : 0f;
-            Rect sa = Screen.safeArea;
-            if (sa.xMax > Screen.width + 1 || sa.yMax > Screen.height + 1 || sa.width <= 0 || sa.height <= 0) sa = new Rect(0, 0, Screen.width, Screen.height);
-            safe.anchorMin = new Vector2(sa.xMin / Screen.width, sa.yMin / Screen.height);
-            safe.anchorMax = new Vector2(sa.xMax / Screen.width, sa.yMax / Screen.height);
-            if (run != null && active) FitCamera();
+            jokerCount = T(rightPanel, "TOOLS", TileArt.InterBold, 9.5f, Gold, new Vector2(0.5f, 1), new Vector2(0, -15), new Vector2(180, 14));
+            shelf = R("Tools", rightPanel, new Vector2(0.5f, 1), new Vector2(0, -28), new Vector2(170, 310), new Vector2(0.5f, 1));
+            resRow = R("Hint", rightPanel, new Vector2(0.5f, 0), new Vector2(0, 21), new Vector2(178, 20));
+            T(resRow, "Tap a tool or Talisman to read it", TileArt.InterSemi, 8.5f, Muted, Center, Vector2.zero, new Vector2(178, 14));
         }
 
         // ================================================================ HUD refresh
         void RefreshHud()
         {
-            var g = RunState.Def(run.Guardian);
+            bool g = run.IsGuardian;
             windImg.sprite = TileArt.Face(27 + Mathf.Min(run.Wind, 3));
             titleText.text = RunState.WindNames[Mathf.Min(run.Wind, 3)].ToUpperInvariant() + " WIND";
-            subText.text = g != null ? g.Name.ToUpperInvariant() : "HAND " + (run.Hand + 1) + " OF 3";
-            subText.color = g != null ? MultCol : GoldLight;
-            ruleText.text = g != null ? g.Rule : "";
-            targetText.text = run.Target.ToString("N0");
+            subText.text = g ? RunState.GuardianNames[(int)run.Guardian].ToUpperInvariant() : "HAND " + (run.Hand + 1) + " OF 3";
+            subText.color = g ? Danger : GoldLight;
+            ruleText.text = g ? RunState.GuardianRules[(int)run.Guardian] : (run.Decoys.Count == 0 ? "Follow the gold marker down" : "");
             goldText.text = "$" + run.Gold;
+            foundText.text = run.GoldThisHand > 0 ? "+$" + run.GoldThisHand + " FOUND" : "GOLD";
             drawsText.text = run.Draws.ToString();
             bool discarding = arm == Arm.Discard;
             discardImg.sprite = S(discarding ? "btn_gold" : run.Discards > 0 ? "btn_red" : "btn_ink");
             discardText.text = discarding ? "CANCEL" : "DISCARD  " + run.Discards;
             discardText.color = discarding ? Ink : run.Discards > 0 ? Color.white : Muted;
-            runText.text = "ROUND " + run.Round + " / " + RunState.TotalRounds;
-            jokerCount.text = "JOKERS  " + run.Jokers.Count + " / " + RunState.MaxJokers;
+            runText.text = "VAULT " + run.Round + " / " + RunState.Rounds;
+            jokerCount.text = "TOOLS  " + run.Tools.Count + " / " + RunState.MaxTools;
         }
 
         void RefreshSeals()
@@ -1281,18 +1240,10 @@ namespace Mahjong
             }
         }
 
-        void SetReadout(int chips, float mult)
-        {
-            chipsText.text = chips.ToString();
-            multText.text = mult % 1f == 0 ? mult.ToString("0") : mult.ToString("0.#");
-        }
-
-        static readonly Color[] SlotTints = { Color.white, GameUI.Hex("#8fe3bd"), GameUI.Hex("#f3a46e"), GameUI.Hex("#f3d57c") };
-
         void BuildSlots()
         {
             foreach (Transform c in slotRow) Destroy(c.gameObject);
-            slotFrames.Clear(); slotBg.Clear(); slotTiles.Clear(); slotEnh.Clear();
+            slotFrames.Clear(); slotBg.Clear(); slotTiles.Clear();
             int n = run.Capacity;
             const float gap = 6f;
             float w = Mathf.Min(50f, (392f - (n - 1) * gap) / n), h = Mathf.Min(68f, w * 1.32f);
@@ -1302,22 +1253,11 @@ namespace Mahjong
             {
                 var f = R("Slot" + i, slotRow, Center, new Vector2(x0 + i * (w + gap), 0), new Vector2(w, h));
                 var bg = Sp(f, "slot"); bg.raycastTarget = true;
-                var kind = run.SlotAt(i);
-                if (kind != SlotKind.Plain)
-                {
-                    // special slot: a coloured rim + a gem so it reads even when a tile sits in it
-                    var rim = R("Rim", f, Center, Vector2.zero, new Vector2(w + 4, h + 4));
-                    var ri = Sp(rim, "card_select", SlotTints[(int)kind]); ri.raycastTarget = false;
-                    var gem = R("Gem", f, new Vector2(0.5f, 0), new Vector2(0, -4), new Vector2(11, 11));
-                    Sp(gem, "gem", SlotTints[(int)kind], false);
-                }
                 var tile = R("Tile", f, Center, new Vector2(0, 1), new Vector2(w * 0.94f, h * 0.94f));
                 var img = tile.gameObject.AddComponent<Image>(); img.preserveAspect = true; img.raycastTarget = false; img.enabled = false;
-                var enh = R("Enh", f, Center, new Vector2(0, 1), new Vector2(w * 0.94f, h * 0.94f));
-                var eimg = enh.gameObject.AddComponent<Image>(); eimg.sprite = TileArt.TileTint; eimg.preserveAspect = true; eimg.raycastTarget = false; eimg.enabled = false;
                 int k = i; GameUI.Clickable(f, () => OnSlotTapped(k));
                 var btn = f.GetComponent<Button>(); if (btn != null) btn.transition = Selectable.Transition.None;
-                slotFrames.Add(f); slotBg.Add(bg); slotTiles.Add(img); slotEnh.Add(eimg);
+                slotFrames.Add(f); slotBg.Add(bg); slotTiles.Add(img);
             }
             DrawTray();
         }
@@ -1330,15 +1270,11 @@ namespace Mahjong
                 img.rectTransform.localScale = Vector3.one;
                 img.color = Color.white;
                 img.enabled = i < shown.Count;
-                if (img.enabled) img.sprite = TileArt.Face(shown[i]);
-                Enh e = i < shownEnh.Count ? shownEnh[i] : Enh.None;
-                slotEnh[i].enabled = img.enabled && e != Enh.None;
-                if (slotEnh[i].enabled) slotEnh[i].color = EnhTints[(int)e];
+                if (img.enabled) img.sprite = FaceSprite(shown[i]);
             }
         }
 
-        /// <summary>The Joker grid: 2 columns x 3 rows, read left-to-right, top-to-bottom (that is the firing order).
-        /// The sixth cell holds the two Talisman seals.</summary>
+        /// <summary>The Tool grid: 2 columns x 3 rows; the sixth cell holds the Talisman seals.</summary>
         void BuildShelf()
         {
             foreach (Transform c in shelf) Destroy(c.gameObject);
@@ -1349,53 +1285,19 @@ namespace Mahjong
                 int col = i % 2, row = i / 2;
                 var pos = new Vector2((col == 0 ? -1 : 1) * (w + gx) / 2f, -h / 2f - row * (h + gy));
                 if (i == 5) { BuildSealCell(pos, new Vector2(w, h)); continue; }
-                if (i >= run.Jokers.Count)
+                if (i >= run.Tools.Count)
                 {
                     var e = R("Empty", shelf, new Vector2(0.5f, 1), pos, new Vector2(w, h)); Sp(e, "card_empty");
                     T(e, (i + 1).ToString(), TileArt.CinzelBold, 18, new Color(0.89f, 0.74f, 0.38f, 0.3f), Center, Vector2.zero, new Vector2(40, 30));
                     continue;
                 }
-                var j = run.Jokers[i];
-                var card = JokerCard(shelf, j, pos, new Vector2(w, h), false, new Vector2(0.5f, 1));
-                string msg = JokerBlurb(j);
+                var j = run.Tools[i];
+                var card = ToolCard(shelf, j, pos, new Vector2(w, h), false, new Vector2(0.5f, 1));
+                string msg = ToolBlurb(j);
                 GameUI.Clickable(card, () => Toast(msg, 3.5f));
                 jokerViews.Add(card);
             }
             RefreshSeals();
-            ResonancePills(resRow, 178f, 3);
-        }
-
-        /// <summary>A row of tappable pills for the active resonances (strongest first), or a hint when there are none.</summary>
-        void ResonancePills(RectTransform row, float width, int max)
-        {
-            if (row == null) return;
-            foreach (Transform c in row) Destroy(c.gameObject);
-            var act = run.ActiveResonances();
-            if (act.Count == 0)
-            {
-                var hint = T(row, "Match Joker tags to Resonate", TileArt.InterSemi, 8.5f, Muted, Center, Vector2.zero, new Vector2(width, 14));
-                GameUI.Clickable(hint.rectTransform, () => Toast("Resonance: Jokers that share a tag power each other up. 2 of a tag = II, 3 = III.", 4f));
-                return;
-            }
-            int n = Mathf.Min(max, act.Count);
-            float pw = Mathf.Min(64f, (width - (n - 1) * 4f) / n);
-            float x0 = -((n - 1) * (pw + 4f)) / 2f;
-            for (int i = 0; i < n; i++)
-            {
-                string tag = act[i].Key; int lv = act[i].Value;
-                var pill = R("Res" + tag, row, Center, new Vector2(x0 + i * (pw + 4f), 0), new Vector2(pw, 18));
-                Sp(pill, "tag", ResColor(lv)).raycastTarget = true;
-                var tt = T(pill, tag + " " + RunState.ResLabel(lv), TileArt.InterBold, 8, Ink, Center, Vector2.zero, new Vector2(pw - 4, 14));
-                tt.resizeTextForBestFit = true; tt.resizeTextMinSize = 6; tt.resizeTextMaxSize = 8;
-                string msg = tag + " " + RunState.ResLabel(lv) + ": " + RunState.ResDesc(tag, lv) + (lv < 3 ? "   (III: " + RunState.ResIII[System.Array.IndexOf(RunState.ResTags, tag)].TrimStart('.').Trim() + ")" : "");
-                GameUI.Clickable(pill, () => Toast(msg, 4f));
-            }
-            if (act.Count > max)
-            {
-                string all = string.Join("  ·  ", act.ConvertAll(a => a.Key + " " + RunState.ResLabel(a.Value)).ToArray());
-                var more = T(row, "+" + (act.Count - max), TileArt.InterBold, 9, GoldLight, Center, new Vector2(width / 2f + 6, 0), new Vector2(20, 14));
-                GameUI.Clickable(more.rectTransform, () => Toast(all, 4f));
-            }
         }
 
         void BuildSealCell(Vector2 pos, Vector2 size)
@@ -1403,9 +1305,8 @@ namespace Mahjong
             var cell = R("Talismans", shelf, new Vector2(0.5f, 1), pos, size);
             Sp(cell, "inset");
             T(cell, "TALISMANS", TileArt.InterBold, 7, Muted, new Vector2(0.5f, 1), new Vector2(0, -8), new Vector2(size.x, 10));
-            int slots = run.TalismanSlots;
-            float d = slots >= 3 ? 28f : 38f, step = slots >= 3 ? 29f : 40f, top = slots >= 3 ? 23f : 12f;
-            for (int i = 0; i < slots; i++)
+            const float d = 38f, step = 40f, top = 12f;
+            for (int i = 0; i < RunState.MaxTalismans; i++)
             {
                 var s = R("Seal" + i, cell, Center, Vector2.zero, new Vector2(d, d));
                 s.anchoredPosition = new Vector2(0, top - i * step);
@@ -1419,231 +1320,103 @@ namespace Mahjong
         }
 
         // ================================================================ card widgets
-        /// <summary>A Joker card: rarity frame, art (a tile face or a glyph medallion), name, live value, edition sheen.</summary>
-        RectTransform JokerCard(Transform parent, Joker j, Vector2 pos, Vector2 size, bool selected, Vector2? anchor = null)
+        /// <summary>A Tool card: rarity frame, icon medallion, name, and a live note for counters.</summary>
+        RectTransform ToolCard(Transform parent, Tool j, Vector2 pos, Vector2 size, bool selected, Vector2? anchor = null)
         {
             var def = j.Def;
             var an = anchor ?? Center;
             if (selected) Sp(R("Select", parent, an, pos, size + new Vector2(22, 22)), "card_select");
-            var card = R("Joker", parent, an, pos, size);
+            var card = R("Tool", parent, an, pos, size);
             Sp(card, CardSprites[(int)def.Rarity]).raycastTarget = true;
-            if (j.Edition != Mahjong.Edition.None) EditionSheen(card, j.Edition, size);
-            float art = Mathf.Min(size.x * 0.56f, size.y * 0.42f);
-            JokerArt(card, j.Id, new Vector2(0, size.y * 0.06f), art, RarityCol[(int)def.Rarity]);
+            float art = Mathf.Min(size.x * 0.6f, size.y * 0.46f);
+            ToolArt(card, j.Id, new Vector2(0, size.y * 0.08f), art);
             Fit(T(card, def.Name, TileArt.CinzelBold, 10, Ivory, new Vector2(0.5f, 0), new Vector2(0, 15), new Vector2(size.x - 10, 22)), 6, 10);
-            string v = run.JokerValue(j);
+            string v = ToolValue(j);
             if (v.Length > 0)
             {
-                bool ed = j.Edition != Mahjong.Edition.None;
-                float pw = size.x - (ed ? 30f : 12f);
-                var pill = R("Value", card, new Vector2(0.5f, 1), new Vector2(ed ? -8f : 0f, -11), new Vector2(pw, 14));
+                var pill = R("Value", card, new Vector2(0.5f, 1), new Vector2(0, -11), new Vector2(size.x - 12, 14));
                 Sp(pill, "pill_dark");
-                Fit(T(pill, v, TileArt.InterBold, 8.5f, GoldLight, Center, Vector2.zero, new Vector2(pw - 4, 12)), 5, 9);
+                Fit(T(pill, v, TileArt.InterBold, 8.5f, GoldLight, Center, Vector2.zero, new Vector2(size.x - 16, 12)), 5, 9);
             }
             return card;
         }
 
-        /// <summary>Edition: a soft sheen over the card plus a lettered badge in its top-right corner (F / H / P).</summary>
-        void EditionSheen(RectTransform card, Edition e, Vector2 size)
+        void ToolArt(RectTransform card, ToolId id, Vector2 pos, float width)
         {
-            var sh = R("Sheen", card, Center, Vector2.zero, size - new Vector2(6, 6));
-            var im = Sp(sh, e == Mahjong.Edition.Foil ? "sheen_foil" : e == Mahjong.Edition.Holo ? "sheen_holo" : "sheen_poly", null, false);
-            im.raycastTarget = false; im.color = new Color(1, 1, 1, 0.38f);   // a sheen, not a curtain: text must stay readable
-            var badge = R("Edition", card, new Vector2(1, 1), new Vector2(-10, -10), new Vector2(17, 17));
-            Sp(badge, "gem", EditionCol[(int)e], false).raycastTarget = false;
-            T(badge, e == Mahjong.Edition.Foil ? "F" : e == Mahjong.Edition.Holo ? "H" : "P", TileArt.InterBold, 9, Ink, Center, new Vector2(0, 0), new Vector2(16, 14));
-        }
-
-        /// <summary>Card art: suit/honour Jokers show their tile; the rest a medallion with their glyph.</summary>
-        void JokerArt(RectTransform card, JokerId id, Vector2 pos, float width, Color rim)
-        {
-            int tile = ArtTile(id);
-            if (tile >= 0)
-            {
-                var t = R("Art", card, Center, pos, new Vector2(width * 0.8f, width * 1.04f));
-                var im = t.gameObject.AddComponent<Image>(); im.sprite = TileArt.Face(tile); im.preserveAspect = true; im.raycastTarget = false;
-                return;
-            }
             var m = R("Art", card, Center, pos, new Vector2(width, width));
             Sp(m, "medal", null, false).raycastTarget = false;
-            var g = T(m, Glyph(id), TileArt.CinzelBold, width * 0.36f, rim, Center, new Vector2(0, 1), new Vector2(width * 0.9f, width * 0.6f));
-            g.resizeTextForBestFit = true; g.resizeTextMinSize = 8; g.resizeTextMaxSize = Mathf.RoundToInt(width * 0.36f);
+            var ic = R("Icon", m, Center, Vector2.zero, new Vector2(width * 0.56f, width * 0.56f));
+            Sp(ic, ToolIcons[(int)id], null, false).raycastTarget = false;
         }
 
-        static int ArtTile(JokerId id)
+        string ToolValue(Tool t)
         {
-            switch (id)
+            switch (t.Id)
             {
-                case JokerId.BambooGrove: return 17;
-                case JokerId.FullMoon: return 0;
-                case JokerId.TenThousand: return 18;
-                case JokerId.TwinPines: return 10;
-                case JokerId.LuckySevens: return 24;
-                case JokerId.Abacus: return 8;
-                case JokerId.FourWinds: return 27;
-                case JokerId.DragonsEye: return 31;
-                case JokerId.FengShui: return 28;
-                case JokerId.AncestralShrine: return 32;
-                case JokerId.Chowhound: return 13;
-                case JokerId.PaperTiger: return 22;
-                case JokerId.GappedBridge: return 4;
-                case JokerId.MixedBlessing: return 21;
-                case JokerId.HungryGhost: return 33;
-                default: return -1;
+                case ToolId.Pickaxe: return run.PicksThisHand % 4 == 3 ? "NEXT IS FREE" : (3 - run.PicksThisHand % 4) + " to free";
+                case ToolId.SecondWind: return run.SecondWindUsed ? "used" : "ready";
+                case ToolId.GoldPan: return (run.PairsThisHand % 3) + "/3";
+                default: return "";
             }
         }
 
-        static string Glyph(JokerId id)
-        {
-            switch (id)
-            {
-                case JokerId.GoldenToad: return "$3";
-                case JokerId.Lantern: return "+1";
-                case JokerId.Gambler: return "+M";
-                case JokerId.CleanSweep: return "x2";
-                case JokerId.Momentum: return ">>";
-                case JokerId.JadeRack: return "+1";
-                case JokerId.Pressure: return "x3";
-                case JokerId.PuristsBrush: return "x1.5";
-                case JokerId.EchoChamber: return "x2!";
-                case JokerId.EmperorsSeal: return "x1.5";
-                case JokerId.Packrat: return "+8";
-                case JokerId.Drummer: return "+M";
-                case JokerId.SteadyRhythm: return "~";
-                case JokerId.Jeweler: return "+2";
-                case JokerId.Firekeeper: return "x1.5";
-                case JokerId.Alchemist: return "ALC";
-                case JokerId.Midas: return "$M";
-                case JokerId.Prospector: return "$2";
-                case JokerId.FireworkShow: return "+3";
-                case JokerId.Recycler: return "$2";
-                case JokerId.InkStone: return "LV+";
-                case JokerId.LuckyCat: return "$1";
-                case JokerId.PatientMonk: return "+3";
-                case JokerId.ThirdHand: return "+4";
-                case JokerId.Scavenger: return "$1";
-                case JokerId.BurningIncense: return "+C";
-                case JokerId.Thrifty: return "$$";
-                case JokerId.LastGasp: return "x3";
-                case JokerId.Mirror: return "=>";
-                case JokerId.LacquerCabinet: return "+3";
-                case JokerId.Kiln: return "+M";
-                case JokerId.TempleBell: return "+1D";
-                case JokerId.KiteMaker: return "3:1";
-                case JokerId.WindChime: return "+T";
-                case JokerId.CharmCollector: return "xT";
-                case JokerId.TeaMaster: return "+M";
-                case JokerId.EmptyBowl: return "+12";
-                case JokerId.SweptCourtyard: return "0:1";
-                case JokerId.BountyHunter: return "$6";
-                case JokerId.TrophyWall: return "+5";
-                case JokerId.Gallery: return "x.4";
-                case JokerId.JadeMerchant: return "$J";
-                default: return "?";
-            }
-        }
+        string ToolBlurb(Tool t) => t.Def.Name + ": " + t.Def.Desc + ".";
 
-        /// <summary>A shop card: type tag, archetype tags, art, name, description, flavor.</summary>
+        /// <summary>A shop card: type tag, art, name, description, flavor.</summary>
         RectTransform ItemCard(Transform parent, ShopItem item, Vector2 pos, Vector2 size, Vector2? anchor = null)
         {
-            string tag, name, desc, flavor, tags = "", frame; Color tagCol;
+            string tag, name, desc, flavor, frame; Color tagCol;
             var card = R("Item", parent, anchor ?? Center, pos, size);
-            if (item.IsRack)
+            if (item.IsSlot)
             {
-                frame = "card_uncommon"; tag = "RACK UPGRADE"; tagCol = GoldTitle; tags = "PERMANENT";
-                name = RunState.RackUpNames[(int)item.Rack]; desc = RunState.RackUpDescs[(int)item.Rack];
-                flavor = item.Rack == RackUp.AddSlot ? "Room for one more." : "Fills from the right.";
+                frame = "card_uncommon"; tag = "RACK UPGRADE"; tagCol = GoldTitle;
+                name = "Extra Slot"; desc = "+1 rack slot for the rest of the run"; flavor = "Room for one more.";
             }
             else if (item.IsTalisman)
             {
                 int t = (int)item.Talisman;
-                frame = "card_talisman"; tag = "TALISMAN"; tagCol = TalismanCol; tags = "ONE USE";
-                name = RunState.TalismanNames[t]; desc = RunState.TalismanDescs[t]; flavor = TalismanFlavors[t];
-            }
-            else if (item.IsScroll)
-            {
-                int m = (int)item.Meld, lv = run.MeldLevel[m] + 1;
-                frame = "card_scroll"; tag = "SCROLL"; tagCol = ChipsCol; tags = "LEVEL " + lv;
-                name = RunState.MeldNames[m];
-                desc = "Becomes " + RunState.MeldChipsAt(item.Meld, lv) + " Chips x " + RunState.MeldMultAt(item.Meld, lv) + " Mult";
-                flavor = "Permanent for this run.";
+                frame = "card_talisman"; tag = "TALISMAN · ONE USE"; tagCol = TalismanCol;
+                name = RunState.TalismanNames[t]; desc = RunState.TalismanDescs[t]; flavor = RunState.TalismanFlavors[t];
             }
             else
             {
-                var def = RunState.Def(item.Joker);
-                frame = CardSprites[(int)def.Rarity]; tag = RarityNames[(int)def.Rarity] + " JOKER"; tagCol = RarityCol[(int)def.Rarity]; tags = def.Tags;
+                var def = RunState.Def(item.Tool);
+                frame = CardSprites[(int)def.Rarity]; tag = RarityNames[(int)def.Rarity] + " TOOL"; tagCol = RarityCol[(int)def.Rarity];
                 name = def.Name; desc = def.Desc; flavor = def.Flavor;
             }
             Sp(card, frame).raycastTarget = true;
-            Fit(T(card, tag, TileArt.InterBold, 8, tagCol, new Vector2(0.5f, 1), new Vector2(0, -14), new Vector2(size.x - 26, 12)), 6, 8);
-            if (tags.Length > 0)
+            Fit(T(card, tag, TileArt.InterBold, 8, tagCol, new Vector2(0.5f, 1), new Vector2(0, -15), new Vector2(size.x - 20, 12)), 6, 8);
+            if (item.IsSlot)
             {
-                var tp = R("Tags", card, new Vector2(0.5f, 1), new Vector2(0, -28), new Vector2(Mathf.Min(size.x - 14, 12 + tags.Length * 5.2f), 13));
-                Sp(tp, "pill_dark");
-                Fit(T(tp, tags, TileArt.InterBold, 7.5f, TagColor(tags, tagCol), Center, Vector2.zero, new Vector2(tp.sizeDelta.x - 6, 11)), 5, 8);
-            }
-            if (item.IsRack)
-            {
-                var sl = R("Slot", card, new Vector2(0.5f, 1), new Vector2(0, -62), new Vector2(34, 44));
+                var sl = R("Slot", card, new Vector2(0.5f, 1), new Vector2(0, -58), new Vector2(34, 44));
                 Sp(sl, "slot");
-                if (item.Rack == RackUp.AddSlot) T(sl, "+1", TileArt.CinzelBold, 16, GoldTitle, Center, Vector2.zero, new Vector2(34, 30));
-                else
-                {
-                    Sp(R("Rim", sl, Center, Vector2.zero, new Vector2(38, 48)), "card_select", SlotTints[(int)item.Rack]);
-                    Sp(R("Gem", sl, Center, Vector2.zero, new Vector2(14, 14)), "gem", SlotTints[(int)item.Rack], false);
-                }
+                T(sl, "+1", TileArt.CinzelBold, 16, GoldTitle, Center, Vector2.zero, new Vector2(34, 30));
             }
             else if (item.IsTalisman)
             {
-                var s = R("Seal", card, new Vector2(0.5f, 1), new Vector2(0, -62), new Vector2(46, 46));
+                var s = R("Seal", card, new Vector2(0.5f, 1), new Vector2(0, -58), new Vector2(46, 46));
                 Sp(s, "seal", null, false);
                 Sp(R("Icon", s, Center, Vector2.zero, new Vector2(22, 22)), TalismanIcons[(int)item.Talisman], null, false);
             }
-            else if (item.IsScroll)
-            {
-                var row = R("Example", card, new Vector2(0.5f, 1), new Vector2(0, -62), new Vector2(80, 40));
-                int[][] ex = { new[] { 13, 13 }, new[] { 2, 3, 4 }, new[] { 27, 28, 29 }, new[] { 31, 32, 33 } };
-                var tiles = ex[(int)item.Meld];
-                for (int k = 0; k < tiles.Length; k++)
-                {
-                    var ti = R("Tile", row, Center, new Vector2((k - (tiles.Length - 1) / 2f) * 24f, 0), new Vector2(24, 32));
-                    var im = ti.gameObject.AddComponent<Image>(); im.sprite = TileArt.Face(tiles[k]); im.preserveAspect = true; im.raycastTarget = false;
-                }
-            }
-            else JokerArt(card, item.Joker, new Vector2(0, size.y / 2f - 62), 42f, RarityCol[(int)RunState.Def(item.Joker).Rarity]);
-            Fit(T(card, name, TileArt.CinzelBold, 13, Ivory, new Vector2(0.5f, 1), new Vector2(0, -100), new Vector2(size.x - 10, 17)), 8, 13);
-            Fit(T(card, desc, TileArt.InterSemi, 9.5f, Ivory, new Vector2(0.5f, 1), new Vector2(0, -127), new Vector2(size.x - 12, 34)), 7, 10);
-            bool ed = !item.IsScroll && !item.IsTalisman && !item.IsRack && item.Edition != Mahjong.Edition.None;
-            if (ed) flavor = "";   // the edition bonus takes the flavour line
-            var ft = Fit(T(card, flavor, TileArt.InterSemi, 8.5f, Muted, new Vector2(0.5f, 1), new Vector2(0, -159), new Vector2(size.x - 14, 22)), 6, 8);
+            else ToolArt(card, item.Tool, new Vector2(0, size.y / 2f - 58), 48f);
+            Fit(T(card, name, TileArt.CinzelBold, 13, Ivory, new Vector2(0.5f, 1), new Vector2(0, -98), new Vector2(size.x - 10, 17)), 8, 13);
+            Fit(T(card, desc, TileArt.InterSemi, 9.5f, Ivory, new Vector2(0.5f, 1), new Vector2(0, -126), new Vector2(size.x - 12, 38)), 7, 10);
+            var ft = Fit(T(card, flavor, TileArt.InterSemi, 8.5f, Muted, new Vector2(0.5f, 1), new Vector2(0, -160), new Vector2(size.x - 14, 22)), 6, 8);
             ft.fontStyle = FontStyle.Italic;
-            if (ed)
-            {
-                EditionSheen(card, item.Edition, size);
-                var et = T(card, RunState.EditionNames[(int)item.Edition] + ": " + RunState.EditionDescs[(int)item.Edition], TileArt.InterBold, 9, EditionCol[(int)item.Edition], new Vector2(0.5f, 1), new Vector2(0, -159), new Vector2(size.x - 10, 14));
-                Fit(et, 6, 9); et.gameObject.AddComponent<Shadow>();
-            }
             return card;
         }
 
-        /// <summary>Text colour for a tag line. Tags share one style; only the item-type labels get their family colour.</summary>
-        static Color TagColor(string tags, Color fallback)
+        void ApplySafeArea()
         {
-            if (tags.StartsWith("ONE USE")) return TalismanCol;
-            if (tags.StartsWith("LEVEL")) return ChipsCol;
-            if (tags.StartsWith("PERMANENT")) return GoldTitle;
-            return GoldLight;
-        }
-
-        /// <summary>Resonance pill: gold leaf, brighter at III.</summary>
-        static Color ResColor(int level) => level >= 3 ? GameUI.Hex("#f3d57c") : GameUI.Hex("#c9a24e");
-
-        string JokerBlurb(Joker j)
-        {
-            string v = run.JokerValue(j);
-            string ed = j.Edition != Mahjong.Edition.None ? "  [" + RunState.EditionNames[(int)j.Edition] + ": " + RunState.EditionDescs[(int)j.Edition] + "]" : "";
-            string tg = j.Def.Tags.Length > 0 ? "  [" + j.Def.Tags + "]" : "";
-            return j.Def.Name + ": " + j.Def.Desc + (v.Length > 0 ? "  (now " + v + ")" : "") + ed + tg;
+            lastSafe = Screen.safeArea; lastSafeW = Screen.width; lastSafeH = Screen.height;
+            if (Screen.width <= 0 || Screen.height <= 0) return;
+            // wide phones scale by height; squarer screens (tablets) by width so both side panels always fit
+            canvas.GetComponent<CanvasScaler>().matchWidthOrHeight = (float)Screen.width / Screen.height >= 844f / 390f ? 1f : 0f;
+            Rect sa = Screen.safeArea;
+            if (sa.xMax > Screen.width + 1 || sa.yMax > Screen.height + 1 || sa.width <= 0 || sa.height <= 0) sa = new Rect(0, 0, Screen.width, Screen.height);
+            safe.anchorMin = new Vector2(sa.xMin / Screen.width, sa.yMin / Screen.height);
+            safe.anchorMax = new Vector2(sa.xMax / Screen.width, sa.yMax / Screen.height);
+            if (run != null && active) FitCamera();
         }
 
         // ================================================================ fx

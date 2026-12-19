@@ -117,6 +117,11 @@ run('icon_discard', 32, 32, '<svg width="32" height="32" viewBox="0 0 24 24" sty
 run('icon_draw', 32, 32, '<svg width="32" height="32" viewBox="0 0 24 24" style="position:absolute;left:0;top:0" fill="none" stroke="#fff7e6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'
     '<rect x="4" y="5" width="9" height="13" rx="2"/><rect x="11" y="7" width="9" height="13" rx="2" fill="rgba(255,247,230,.15)"/></svg>')
 
+SVGH = '<svg width="32" height="32" viewBox="0 0 24 24" style="position:absolute;left:0;top:0" fill="none" stroke="#fff7e6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'
+run('icon_sand', 32, 32, SVGH + '<path d="M5 3h14M5 21h14"/><path d="M7 3v2l5 7-5 7v2M17 3v2l-5 7 5 7v2"/><path d="M9 19l3-3.5 3 3.5z" fill="#fff7e6"/></svg>')
+run('icon_ink', 32, 32, SVGH + '<path d="M19 4c-5 2-9 6-11 11l2 2c5-2 9-6 11-11z"/><path d="M8 15l-3 5 5-3"/><circle cx="17.5" cy="17.5" r="2" fill="#fff7e6"/></svg>')
+run('icon_drum', 32, 32, SVGH + '<ellipse cx="12" cy="9" rx="8" ry="3"/><path d="M4 9v7c0 1.7 3.6 3 8 3s8-1.3 8-3V9"/><path d="M7 11.5v6M17 11.5v6M12 12v7"/><path d="M15 3l3-1.5M9 3L6 1.5"/></svg>')
+
 # ---------------------------------------------------------------- progress bar, speech bubble, glow, vignette
 run('bar_track', 40, 14, abs_(1, 1, 38, 12, 'border-radius:6px;background:rgba(0,0,0,.55);box-shadow:inset 0 2px 3px rgba(0,0,0,.7),0 1px 0 rgba(255,230,170,.14)'), border=[7, 7, 7, 7])
 run('bar_fill', 40, 14, abs_(1, 1, 38, 12, 'border-radius:6px;background:linear-gradient(180deg,#fff0b0 0%,#f5c64f 45%,#d98a1f 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.7)'), border=[7, 7, 7, 7])

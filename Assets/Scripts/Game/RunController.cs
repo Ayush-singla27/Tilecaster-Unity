@@ -32,11 +32,12 @@ namespace Mahjong
         static readonly string[] RarityNames = { "COMMON", "UNCOMMON", "RARE" };
         static readonly string[] CardSprites = { "card_common", "card_uncommon", "card_rare" };
         static readonly string[] WindSprites = { "wind_east", "wind_south", "wind_west", "wind_north" };
-        static readonly string[] TalismanIcons = { "icon_bomb", "icon_seek", "icon_brush", "icon_seal", "icon_coin" };
+        static readonly string[] TalismanIcons = { "icon_bomb", "icon_seek", "icon_brush", "icon_seal", "icon_coin", "icon_sand", "icon_ink", "icon_drum" };
         static readonly string[] TalismanFlavors =
         {
             "Loud. Effective. Slightly illegal.", "Finds what's buried. Even secrets.", "Paint it hot.",
             "Press firmly. Wait for green.", "Shiny. Very shiny.",
+            "Borrowed time. Spend it.", "One stroke of gold leaf.", "Boom. Boom. BOOM.",
         };
 
         enum Mood { Happy, Smug, Shock, Sad }
@@ -69,7 +70,7 @@ namespace Mahjong
 
         // ---------------------------------------------------------------- UI refs
         Canvas canvas;
-        RectTransform safe, fly, leftPanel, rightPanel, center, shelf, rack, slotRow, discardBtn, host, hostBubble, toast, overlay;
+        RectTransform safe, fly, leftPanel, rightPanel, center, shelf, rack, slotRow, discardBtn, host, hostBubble, toast, overlay, resRow;
         Text titleText, subText, ruleText, goldText, targetText, scoreText, chipsText, multText, drawsText, discardText, runText, jokerCount, hostText, toastText;
         Image barFill, windImg, hostFace, discardImg;
         CanvasGroup hostGroup, toastGroup;
@@ -163,7 +164,10 @@ namespace Mahjong
             RefreshLooks();
             StartCoroutine(DealIn());
             StartCoroutine(HandIntro());
+            if (run.StartedWithTalisman) StartCoroutine(Later(2.2f, () => Toast("TALISMAN III: a free " + RunState.TalismanNames[(int)run.Talismans[run.Talismans.Count - 1]] + " for this hand", 3f)));
         }
+
+        IEnumerator Later(float t, Action a) { yield return new WaitForSeconds(t); a(); }
 
         // ================================================================ board
         void BuildBoard()
@@ -379,7 +383,7 @@ namespace Mahjong
                 RefreshLooks();
                 StartCoroutine(Bump(slotTiles[shown.Count - 1].rectTransform, 1.14f));
                 if (r.GoldEarned > 0) GoldPop(r.GoldEarned);
-                if (r.RhythmSaved) Toast("Steady Rhythm keeps your Chain alive", 2f);
+                if (r.RhythmSaved) Toast(r.Notes.Count > 0 ? r.Notes[0] : "Steady Rhythm keeps your Chain alive", 2f);
                 if (r.TrayFull || r.OutOfDraws || r.BoardOut) { yield return new WaitForSeconds(0.5f); RunOver(r.TrayFull ? "Tray full!" : r.OutOfDraws ? "Out of draws" : "Out of tiles"); yield break; }
                 if (shown.Count == slotFrames.Count - 1 && !warnedLastSlot) { warnedLastSlot = true; Say(Any(LinesLastSlot), Mood.Shock, 2.8f, true); }
                 else if (run.Draws <= 3 && !warnedDraws) { warnedDraws = true; Say(Any(LinesLowDraws), Mood.Shock, 2.6f, true); }
@@ -424,6 +428,9 @@ namespace Mahjong
             foreach (int t in r.Enchanted) views[t].Pop();
             if (r.GoldEarned > 0) GoldPop(r.GoldEarned);
             if (r.Notes.Count > 0) Toast(string.Join("  ·  ", r.Notes.ToArray()), 2.6f);
+            if (r.DrawsRefunded > 0) StartCoroutine(FloatText("+" + r.DrawsRefunded + " DRAW", ToFly(Scr(drawsText.rectTransform)) + Vector2.down * 22f, GameUI.Hex("#9fe8ff"), 15, 40f));
+            if (r.TalismansGained.Count > 0) { RefreshSeals(); AudioManager.Play(Sfx.Arm, 0f); }
+            RefreshHud();
             bool big = r.Gained >= run.Target * 0.3f;
             StartCoroutine(FloatText("+" + r.Gained.ToString("N0"), ToFly(Scr(scoreText.rectTransform)) + Vector2.down * 18f, big ? GoldTitle : Ivory, big ? 30 : 22, 40f));
             if (big || r.Meld == Meld.Court) StartCoroutine(Shake(big ? 0.35f : 0.2f));
@@ -503,7 +510,8 @@ namespace Mahjong
             }
             Destroy(ghost.gameObject);
             if (gold > 0) GoldPop(gold);
-            if (Random.value < 0.35f) Say(Any(LinesDiscard), Mood.Smug, 1.8f);
+            if (run.LastDiscardNotes.Count > 0) { Toast(string.Join("  ·  ", run.LastDiscardNotes.ToArray()), 2.4f); RefreshSeals(); RefreshHud(); }
+            else if (Random.value < 0.35f) Say(Any(LinesDiscard), Mood.Smug, 1.8f);
             BuildShelf();
             RefreshLooks();
             busy = false;
@@ -581,6 +589,23 @@ namespace Mahjong
                 case Talisman.EmberBrush: AudioManager.Play(Sfx.Wild, 0f); Say("Ember everywhere. Hot hot hot.", Mood.Happy, 2f, true); break;
                 case Talisman.JadeSeal: AudioManager.Play(Sfx.Sweep, 0f); Say("Jade! Polished and ready.", Mood.Happy, 2f, true); break;
                 case Talisman.GoldenTouch: AudioManager.Play(Sfx.Earn, 0f); Say("Gold tiles! Score them, get paid.", Mood.Smug, 2f, true); break;
+                case Talisman.HourglassSand:
+                    AudioManager.Play(Sfx.Wild, 0f); Say("Five more draws. Don't waste them.", Mood.Happy, 2f, true);
+                    StartCoroutine(FloatText("+5 DRAWS", ToFly(Scr(drawsText.rectTransform)) + Vector2.down * 22f, GameUI.Hex("#9fe8ff"), 16, 40f));
+                    break;
+                case Talisman.GildedInk:
+                    {
+                        AudioManager.Play(Sfx.Earn, 0f);
+                        var g = run.LastGilded;
+                        int gi = g != null ? run.Jokers.IndexOf(g) : -1;
+                        if (gi >= 0 && gi < jokerViews.Count) { StartCoroutine(Bump(jokerViews[gi], 1.25f)); StartCoroutine(Burst(ToFly(Scr(jokerViews[gi])), GoldTitle, 12)); }
+                        Say(g != null ? g.Def.Name + " is " + RunState.EditionNames[(int)g.Edition] + " now. Fancy." : "Gilded!", Mood.Smug, 2.4f, true);
+                    }
+                    break;
+                case Talisman.ThunderDrum:
+                    AudioManager.Play(Sfx.Bomb, 0f); StartCoroutine(Shake(0.2f));
+                    Say("Chain x" + (run.Chain + 1) + " on your next meld!", Mood.Happy, 2.2f, true);
+                    break;
             }
             if (run.RoundComplete) { busy = true; StartCoroutine(AfterBoardCleared()); }
             else if (run.Over) RunOver("Out of tiles");
@@ -737,13 +762,28 @@ namespace Mahjong
             for (int i = 0; i < n; i++)
             {
                 var item = run.Shop[i];
-                var pos = new Vector2(x0 + i * (cw + cg), -30 - ch / 2f);
+                var pos = new Vector2(x0 + i * (cw + cg), -38 - ch / 2f);
                 var card = ItemCard(sale, item, pos, new Vector2(cw, ch), new Vector2(0.5f, 1));
                 if (item.Sold) card.GetComponent<Image>().color = new Color(1, 1, 1, 0.3f);
+                if (!item.Sold && !item.IsScroll && !item.IsTalisman && !item.IsRack)
+                {
+                    var gain = run.ResonanceIfBought(item.Joker);
+                    if (gain.Count > 0)
+                    {
+                        // this Joker would switch a resonance on (or up): say so right on the card
+                        var hp = R("ResHint", sale, new Vector2(0.5f, 1), new Vector2(pos.x, -38), new Vector2(cw - 6, 17));
+                        Sp(hp, "tag", TagColor(gain[0].Key, Ivory));
+                        string ht = "MAKES " + gain[0].Key + " " + RunState.ResLabel(gain[0].Value) + (gain.Count > 1 ? " +" + (gain.Count - 1) : "");
+                        var tt = T(hp, ht, TileArt.InterBold, 8.5f, Ink, Center, Vector2.zero, new Vector2(cw - 10, 14));
+                        tt.resizeTextForBestFit = true; tt.resizeTextMinSize = 6; tt.resizeTextMaxSize = 9;
+                        string why = string.Join("\n", gain.ConvertAll(g => g.Key + " " + RunState.ResLabel(g.Value) + ": " + RunState.ResDesc(g.Key, g.Value)).ToArray());
+                        GameUI.Clickable(hp, () => Toast("Buying this Resonates:\n" + why, 4f));
+                    }
+                }
                 bool afford = run.Gold >= item.Price;
                 int idx = i;
                 Btn(sale, item.Sold ? "SOLD" : "BUY  $" + item.Price, item.Sold || !afford ? "btn_ink" : "btn_gold", item.Sold || !afford ? Muted : Ink,
-                    new Vector2(0.5f, 1), new Vector2(pos.x, -30 - ch - 24), new Vector2(cw - 4, 36), item.Sold ? (Action)null : () => BuyItem(idx));
+                    new Vector2(0.5f, 1), new Vector2(pos.x, -38 - ch - 22), new Vector2(cw - 4, 34), item.Sold ? (Action)null : () => BuyItem(idx));
             }
             Btn(sale, "REROLL  $" + run.RerollCost, run.CanReroll ? "btn_jade" : "btn_ink", run.CanReroll ? Color.white : Muted,
                 new Vector2(0.5f, 0), new Vector2(0, 24), new Vector2(170, 36), RerollShop);
@@ -756,7 +796,7 @@ namespace Mahjong
             float jx0 = -((RunState.MaxJokers - 1) * (jw + jg)) / 2f;
             for (int i = 0; i < RunState.MaxJokers; i++)
             {
-                var pos = new Vector2(jx0 + i * (jw + jg), -26 - jh / 2f);
+                var pos = new Vector2(jx0 + i * (jw + jg), -34 - jh / 2f);
                 if (i >= run.Jokers.Count) { Sp(R("Empty", mine, new Vector2(0.5f, 1), pos, new Vector2(jw, jh)), "card_empty"); continue; }
                 var card = JokerCard(mine, run.Jokers[i], pos, new Vector2(jw, jh), i == shopSelected, new Vector2(0.5f, 1));
                 int k = i;
@@ -764,11 +804,15 @@ namespace Mahjong
             }
             if (shopSelected >= 0 && shopSelected < run.Jokers.Count)
             {
-                Btn(mine, "<", "btn_ink", GoldLight, new Vector2(0.5f, 1), new Vector2(-104, -140), new Vector2(56, 34), () => MoveSelected(-1));
-                Btn(mine, ">", "btn_ink", GoldLight, new Vector2(0.5f, 1), new Vector2(-42, -140), new Vector2(56, 34), () => MoveSelected(1));
-                Btn(mine, "SELL  $" + run.Jokers[shopSelected].SellValue, "btn_red", Color.white, new Vector2(0.5f, 1), new Vector2(64, -140), new Vector2(140, 34), SellSelected);
+                Btn(mine, "<", "btn_ink", GoldLight, new Vector2(0.5f, 1), new Vector2(-104, -146), new Vector2(56, 34), () => MoveSelected(-1));
+                Btn(mine, ">", "btn_ink", GoldLight, new Vector2(0.5f, 1), new Vector2(-42, -146), new Vector2(56, 34), () => MoveSelected(1));
+                Btn(mine, "SELL  $" + run.Jokers[shopSelected].SellValue, "btn_red", Color.white, new Vector2(0.5f, 1), new Vector2(64, -146), new Vector2(140, 34), SellSelected);
             }
-            else T(mine, "Tap a Joker to move or sell it", TileArt.InterSemi, 10, Muted, new Vector2(0.5f, 1), new Vector2(0, -136), new Vector2(300, 14));
+            else
+            {
+                var rr = R("Resonance", mine, new Vector2(0.5f, 1), new Vector2(0, -144), new Vector2(312, 20));
+                ResonancePills(rr, 312f, 4);
+            }
 
             T(mine, "YOUR RACK  " + run.Rack.Count + " SLOTS", TileArt.InterBold, 9, Gold, new Vector2(0.5f, 1), new Vector2(0, -170), new Vector2(320, 12));
             var rk = R("Rack", mine, new Vector2(0.5f, 1), new Vector2(0, -206), new Vector2(312, 52));
@@ -786,9 +830,9 @@ namespace Mahjong
             }
 
             T(mine, "TALISMANS", TileArt.InterBold, 9, Gold, new Vector2(0.5f, 1), new Vector2(0, -248), new Vector2(120, 12));
-            for (int i = 0; i < RunState.MaxTalismans; i++)
+            for (int i = 0; i < run.TalismanSlots; i++)
             {
-                var s2 = R("Seal", mine, new Vector2(0.5f, 1), new Vector2(-23 + i * 46, -274), new Vector2(36, 36));
+                var s2 = R("Seal", mine, new Vector2(0.5f, 1), new Vector2(-(run.TalismanSlots - 1) * 23 + i * 46, -274), new Vector2(36, 36));
                 bool has = i < run.Talismans.Count;
                 Sp(s2, has ? "seal" : "seal_empty", null, false);
                 if (has)
@@ -803,11 +847,18 @@ namespace Mahjong
         {
             var item = run.Shop[i];
             bool scroll = item.IsScroll, tal = item.IsTalisman;
+            var gain = !scroll && !tal && !item.IsRack ? run.ResonanceIfBought(item.Joker) : new List<KeyValuePair<string, int>>();
             string err = run.Buy(i);
             if (err != null) { Toast(err, 2f); AudioManager.Play(Sfx.Blocked); if (err.StartsWith("Not enough")) Say(Any(LinesBroke), Mood.Sad, 2.4f, true); return; }
             AudioManager.Play(Sfx.Earn, 0f);
-            Say(item.IsRack ? "A finer rack for a finer player." : Any(scroll ? LinesScroll : tal ? LinesTalisman : LinesBuy), Mood.Happy, 2.4f, true);
+            if (gain.Count > 0)
+            {
+                Say("Resonance! " + gain[0].Key + " " + RunState.ResLabel(gain[0].Value) + ": " + RunState.ResDesc(gain[0].Key, gain[0].Value), Mood.Smug, 3.6f, true);
+                AudioManager.Play(Sfx.Wild, 0.05f);
+            }
+            else Say(item.IsRack ? "A finer rack for a finer player." : Any(scroll ? LinesScroll : tal ? LinesTalisman : LinesBuy), Mood.Happy, 2.4f, true);
             BuildShelf(); RefreshSeals();
+            if (gain.Count > 0) BuildSlots();   // HOARD II adds a slot
             if (item.IsRack) BuildSlots();
             RefreshShop();
         }
@@ -876,6 +927,7 @@ namespace Mahjong
             Para(rightCol, "Each hand has limited <b>draws</b> and 3 <b>discards</b>. Reach the target before the draws run out; unused draws pay gold.", ref y, 32);
             Para(rightCol, "<color=#f5d06b><b>Jokers</b></color> fire in order after each meld. <color=#5fe0a0>Jade</color>, <color=#ff8a5b>Ember</color>, <color=#ffd24a>Gold</color> tiles add bonuses, and so do special <b>rack slots</b> you buy. <color=#ff9fc6>Talismans</color> are one-use tricks.", ref y, 46);
             Para(rightCol, "Every third hand is a <color=#ff8a6b><b>Guardian</b></color> with a nasty rule. Beat the North Wind to win.", ref y, 32);
+            Para(rightCol, "<color=#e2b8ff><b>Resonance</b></color>: Jokers that share a tag power each other up. 2 of a tag = II, 3 = III. Tap a pill to see its bonus.", ref y, 32);
             Btn(card, "GOT IT", "btn_gold", Ink, new Vector2(0.5f, 0), new Vector2(0, 34), new Vector2(180, 44), CloseOverlay);
         }
 
@@ -1090,7 +1142,8 @@ namespace Mahjong
             rightPanel = R("Right", safe, new Vector2(1, 0.5f), new Vector2(-8, 0), new Vector2(196, 374), new Vector2(1, 0.5f));
             Sp(rightPanel, "panel_ink");
             jokerCount = T(rightPanel, "JOKERS", TileArt.InterBold, 9.5f, Gold, new Vector2(0.5f, 1), new Vector2(0, -15), new Vector2(180, 14));
-            shelf = R("Jokers", rightPanel, new Vector2(0.5f, 1), new Vector2(0, -28), new Vector2(170, 330), new Vector2(0.5f, 1));
+            shelf = R("Jokers", rightPanel, new Vector2(0.5f, 1), new Vector2(0, -28), new Vector2(170, 310), new Vector2(0.5f, 1));
+            resRow = R("Resonance", rightPanel, new Vector2(0.5f, 0), new Vector2(0, 21), new Vector2(178, 20));
         }
 
         void ApplySafeArea()
@@ -1200,7 +1253,7 @@ namespace Mahjong
         {
             foreach (Transform c in shelf) Destroy(c.gameObject);
             jokerViews.Clear(); seals.Clear();
-            const float w = 76f, h = 100f, gx = 10f, gy = 8f;
+            const float w = 76f, h = 96f, gx = 10f, gy = 6f;
             for (int i = 0; i < 6; i++)
             {
                 int col = i % 2, row = i / 2;
@@ -1219,6 +1272,40 @@ namespace Mahjong
                 jokerViews.Add(card);
             }
             RefreshSeals();
+            ResonancePills(resRow, 178f, 3);
+        }
+
+        /// <summary>A row of tappable pills for the active resonances (strongest first), or a hint when there are none.</summary>
+        void ResonancePills(RectTransform row, float width, int max)
+        {
+            if (row == null) return;
+            foreach (Transform c in row) Destroy(c.gameObject);
+            var act = run.ActiveResonances();
+            if (act.Count == 0)
+            {
+                var hint = T(row, "Match Joker tags to Resonate", TileArt.InterSemi, 8.5f, Muted, Center, Vector2.zero, new Vector2(width, 14));
+                GameUI.Clickable(hint.rectTransform, () => Toast("Resonance: Jokers that share a tag power each other up. 2 of a tag = II, 3 = III.", 4f));
+                return;
+            }
+            int n = Mathf.Min(max, act.Count);
+            float pw = Mathf.Min(64f, (width - (n - 1) * 4f) / n);
+            float x0 = -((n - 1) * (pw + 4f)) / 2f;
+            for (int i = 0; i < n; i++)
+            {
+                string tag = act[i].Key; int lv = act[i].Value;
+                var pill = R("Res" + tag, row, Center, new Vector2(x0 + i * (pw + 4f), 0), new Vector2(pw, 18));
+                Sp(pill, "tag", TagColor(tag, Ivory)).raycastTarget = true;
+                var tt = T(pill, tag + " " + RunState.ResLabel(lv), TileArt.InterBold, 8, Ink, Center, Vector2.zero, new Vector2(pw - 4, 14));
+                tt.resizeTextForBestFit = true; tt.resizeTextMinSize = 6; tt.resizeTextMaxSize = 8;
+                string msg = tag + " " + RunState.ResLabel(lv) + ": " + RunState.ResDesc(tag, lv) + (lv < 3 ? "   (III: " + RunState.ResIII[System.Array.IndexOf(RunState.ResTags, tag)].TrimStart('.').Trim() + ")" : "");
+                GameUI.Clickable(pill, () => Toast(msg, 4f));
+            }
+            if (act.Count > max)
+            {
+                string all = string.Join("  ·  ", act.ConvertAll(a => a.Key + " " + RunState.ResLabel(a.Value)).ToArray());
+                var more = T(row, "+" + (act.Count - max), TileArt.InterBold, 9, GoldLight, Center, new Vector2(width / 2f + 6, 0), new Vector2(20, 14));
+                GameUI.Clickable(more.rectTransform, () => Toast(all, 4f));
+            }
         }
 
         void BuildSealCell(Vector2 pos, Vector2 size)
@@ -1226,14 +1313,16 @@ namespace Mahjong
             var cell = R("Talismans", shelf, new Vector2(0.5f, 1), pos, size);
             Sp(cell, "inset");
             T(cell, "TALISMANS", TileArt.InterBold, 7, Muted, new Vector2(0.5f, 1), new Vector2(0, -8), new Vector2(size.x, 10));
-            for (int i = 0; i < RunState.MaxTalismans; i++)
+            int slots = run.TalismanSlots;
+            float d = slots >= 3 ? 28f : 38f, step = slots >= 3 ? 29f : 40f, top = slots >= 3 ? 23f : 12f;
+            for (int i = 0; i < slots; i++)
             {
-                var s = R("Seal" + i, cell, Center, new Vector2(0, 14 - i * 40), new Vector2(38, 38) + Vector2.zero);
-                s.anchoredPosition = new Vector2(0, 12 - i * 40);
-                var glow = R("Glow", s, Center, Vector2.zero, new Vector2(58, 58));
+                var s = R("Seal" + i, cell, Center, Vector2.zero, new Vector2(d, d));
+                s.anchoredPosition = new Vector2(0, top - i * step);
+                var glow = R("Glow", s, Center, Vector2.zero, new Vector2(d * 1.5f, d * 1.5f));
                 Sp(glow, "seal_glow", null, false); glow.gameObject.SetActive(false);
-                Sp(R("Disc", s, Center, Vector2.zero, new Vector2(38, 38)), "seal", null, false);
-                Sp(R("Icon", s, Center, Vector2.zero, new Vector2(18, 18)), "icon_bomb", null, false);
+                Sp(R("Disc", s, Center, Vector2.zero, new Vector2(d, d)), "seal", null, false);
+                Sp(R("Icon", s, Center, Vector2.zero, new Vector2(d * 0.47f, d * 0.47f)), "icon_bomb", null, false);
                 int k = i; GameUI.Clickable(s, () => OnSeal(k));
                 seals.Add(s);
             }
@@ -1346,6 +1435,20 @@ namespace Mahjong
                 case JokerId.BurningIncense: return "+C";
                 case JokerId.Thrifty: return "$$";
                 case JokerId.LastGasp: return "x3";
+                case JokerId.Mirror: return "=>";
+                case JokerId.LacquerCabinet: return "+3";
+                case JokerId.Kiln: return "+M";
+                case JokerId.TempleBell: return "+1D";
+                case JokerId.KiteMaker: return "3:1";
+                case JokerId.WindChime: return "+T";
+                case JokerId.CharmCollector: return "xT";
+                case JokerId.TeaMaster: return "+M";
+                case JokerId.EmptyBowl: return "+12";
+                case JokerId.SweptCourtyard: return "0:1";
+                case JokerId.BountyHunter: return "$6";
+                case JokerId.TrophyWall: return "+5";
+                case JokerId.Gallery: return "x.4";
+                case JokerId.JadeMerchant: return "$J";
                 default: return "?";
             }
         }
@@ -1447,8 +1550,11 @@ namespace Mahjong
             if (tags.StartsWith("TALISMAN") || tags.StartsWith("ONE USE")) return GameUI.Hex("#ff9fc6");
             if (tags.StartsWith("GOLD")) return GameUI.Hex("#ffd24a");
             if (tags.StartsWith("TEMPO") || tags.StartsWith("DISCARD")) return GameUI.Hex("#9fe8ff");
-            if (tags.StartsWith("PAIR") || tags.StartsWith("CHOW") || tags.StartsWith("TIDY")) return GameUI.Hex("#fbf3df");
+            if (tags.StartsWith("TIDY")) return GameUI.Hex("#c9f2dd");
+            if (tags.StartsWith("PAIR") || tags.StartsWith("CHOW")) return GameUI.Hex("#fbf3df");
             if (tags.StartsWith("LEVEL")) return GameUI.Hex("#8fc8ff");
+            if (tags.StartsWith("GUARDIAN")) return GameUI.Hex("#ff9d8a");
+            if (tags.StartsWith("WILD")) return GameUI.Hex("#e2b8ff");
             if (tags.StartsWith("PERMANENT")) return GameUI.Hex("#ffb35c");
             return fallback;
         }
@@ -1457,7 +1563,8 @@ namespace Mahjong
         {
             string v = run.JokerValue(j);
             string ed = j.Edition != Mahjong.Edition.None ? "  [" + RunState.EditionNames[(int)j.Edition] + ": " + RunState.EditionDescs[(int)j.Edition] + "]" : "";
-            return j.Def.Name + ": " + j.Def.Desc + (v.Length > 0 ? "  (now " + v + ")" : "") + ed;
+            string tg = j.Def.Tags.Length > 0 ? "  [" + j.Def.Tags + "]" : "";
+            return j.Def.Name + ": " + j.Def.Desc + (v.Length > 0 ? "  (now " + v + ")" : "") + ed + tg;
         }
 
         // ================================================================ fx

@@ -1587,6 +1587,30 @@
     0.5,
     0.5
    ]
+  },
+  {
+   "name": "run/icon_sand",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "run/icon_ink",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "run/icon_drum",
+   "ppu": 300,
+   "pivot": [
+    0.5,
+    0.5
+   ]
   }
  ]
 }

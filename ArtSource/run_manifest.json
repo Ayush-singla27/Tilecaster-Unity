@@ -443,6 +443,27 @@
    0.5
   ]
  },
+ "run/icon_sand": {
+  "ppu": 300,
+  "pivot": [
+   0.5,
+   0.5
+  ]
+ },
+ "run/icon_ink": {
+  "ppu": 300,
+  "pivot": [
+   0.5,
+   0.5
+  ]
+ },
+ "run/icon_drum": {
+  "ppu": 300,
+  "pivot": [
+   0.5,
+   0.5
+  ]
+ },
  "run/bar_track": {
   "ppu": 300,
   "pivot": [

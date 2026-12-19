@@ -319,8 +319,12 @@ namespace Mahjong
         public int Gold { get; private set; } = StartGold;
         public readonly List<int> Tray = new List<int>();
         /// <summary>The rack: one entry per base slot, left to right. Upgrades add slots or make them special.</summary>
-        public readonly List<SlotKind> Rack = new List<SlotKind> { SlotKind.Plain, SlotKind.Plain, SlotKind.Plain, SlotKind.Plain, SlotKind.Plain };
-        public const int MaxRack = 8;
+        public readonly List<SlotKind> Rack = new List<SlotKind>();
+        public const int MaxRack = 7;
+        /// <summary>Tuning knobs (static so the balance sims can sweep them).</summary>
+        public static int StartSlots = 4;
+        public static double KindsPerPair = 0.8;   // fewer copies of each tile: twins are scarce, so picks need planning
+        public static int MinDraws = 8;
         public static readonly string[] RackUpNames = { "Extra Slot", "Jade Slot", "Ember Slot", "Gold Slot" };
         public static readonly string[] RackUpDescs =
         {
@@ -335,7 +339,8 @@ namespace Mahjong
         public int Draws { get; private set; }
         public int DrawsPerHand { get; private set; }
         public int Discards { get; private set; }
-        public int DiscardsPerHand => Rule == Guardian.Hermit ? 0 : 3 + (Res("DISCARD") >= 2 ? 2 : 0);
+        public int DiscardsPerHand => Rule == Guardian.Hermit ? 0 : BaseDiscards + (Res("DISCARD") >= 2 ? 2 : 0);
+        public static int BaseDiscards = 2;
         public int DiscardedThisRun { get; private set; }
         bool rhythmUsed, resChainUsed;
         public readonly List<Joker> Jokers = new List<Joker>();
@@ -351,6 +356,7 @@ namespace Mahjong
         public RunState(int seed)
         {
             rng = new Random(seed);
+            for (int i = 0; i < StartSlots; i++) Rack.Add(SlotKind.Plain);
             guardianOrder = new List<Guardian> { Guardian.NarrowGate, Guardian.Miser, Guardian.StoneFace, Guardian.Hourglass, Guardian.Hermit };
             DealGenerator.Shuffle(guardianOrder, rng);
             guardianOrder.RemoveRange(3, guardianOrder.Count - 3);
@@ -411,10 +417,11 @@ namespace Mahjong
 
         public static double TargetFactor(int round) => TargetFactors[Math.Min(round, TargetFactors.Length) - 1] * Math.Pow(1.45, Math.Max(0, round - TargetFactors.Length));
 
-        // v0.7 tuning (300-run bot sims with Resonance): a greedy bot that buys the first affordable Joker wins ~6% of runs;
-        // a bot that shops for shared tags (Resonance) and uses its Talismans wins ~14%. Both clear hand 1-2 almost always
-        // and the first Guardian ~86%; deaths spread over rounds 4-11. Building synergies is what's rewarded.
-        static readonly double[] TargetFactors = { 0.43, 0.48, 0.45, 1.05, 1.9, 1.8, 4.8, 11, 15, 26, 45, 40 };
+        // v0.8 "think before you pick" tuning (4-slot rack, 2 discards, 0.8 kinds per pair; 300-run bot sims):
+        // pairing as you go (greedy bot) clears hand 1 ~76% and hand 2 ~52%, and wins ~1%. Holding tiles that have
+        // partners and then clearing melds back-to-back for Chain (hoarder bot) clears the first three hands ~98% and
+        // wins ~13%. The targets are set for planned play, not for matching whatever is free.
+        static readonly double[] TargetFactors = { 0.52, 0.72, 0.77, 2.0, 4.0, 3.8, 11, 26, 36, 62, 108, 96 };
 
         public void StartRound(int round)
         {
@@ -459,7 +466,7 @@ namespace Mahjong
         /// </summary>
         List<int> RunKinds(int pairs)
         {
-            int k = Math.Max(8, Math.Min(25, (int)Math.Round(pairs * 0.6)));
+            int k = Math.Max(8, Math.Min(30, (int)Math.Round(pairs * KindsPerPair)));
             var kinds = new List<int>();
             if (k >= 12) for (int d = 31; d <= 33; d++) kinds.Add(d);   // Dragons from hand 3
             if (k >= 16) for (int w = 27; w <= 30; w++) kinds.Add(w);   // Winds from the South Wind on
@@ -506,7 +513,7 @@ namespace Mahjong
         {
             int d = (int)Math.Round(tiles * DrawFraction);
             if (g == Guardian.Hourglass) d = d * 2 / 3;
-            return Math.Max(8, d);
+            return Math.Max(MinDraws, d);
         }
         public static double DrawFraction = 0.5;
 

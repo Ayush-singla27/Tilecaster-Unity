@@ -138,7 +138,7 @@ namespace Mahjong
             run = new RunState(Environment.TickCount);
             meldsSeen.Clear();
             StartRound(1);
-            if (PlayerPrefs.GetInt("run_rules_seen5", 0) == 0) { PlayerPrefs.SetInt("run_rules_seen5", 1); PlayerPrefs.Save(); ShowRules(); }
+            if (PlayerPrefs.GetInt("run_rules_seen6", 0) == 0) { PlayerPrefs.SetInt("run_rules_seen6", 1); PlayerPrefs.Save(); ShowRules(); }
             else ShowStarter();
         }
 
@@ -788,6 +788,9 @@ namespace Mahjong
             // left: for sale
             var sale = R("Sale", root, new Vector2(0, 1), new Vector2(0, -64), new Vector2(470, 300), new Vector2(0, 1));
             Sp(sale, "panel_ink");
+            // narrow safe areas (notches): shrink both panels together so they never overlap
+            float fit = Mathf.Clamp((safe.rect.width - 24f) / 850f, 0.6f, 1f);
+            sale.localScale = Vector3.one * fit;
             T(sale, "FOR SALE", TileArt.CinzelBold, 13, Ivory, new Vector2(0.5f, 1), new Vector2(0, -16), new Vector2(200, 18));
             int n = run.Shop.Count;
             const float cw = 104f, ch = 172f, cg = 8f;
@@ -824,6 +827,7 @@ namespace Mahjong
             // right: your jokers, rack, talismans
             var mine = R("Mine", root, new Vector2(1, 1), new Vector2(0, -64), new Vector2(336, 300), new Vector2(1, 1));
             Sp(mine, "panel_ink");
+            mine.localScale = Vector3.one * fit;
             T(mine, "YOUR JOKERS  " + run.Jokers.Count + "/" + RunState.MaxJokers + "  ·  FIRE LEFT TO RIGHT", TileArt.InterBold, 9, Gold, new Vector2(0.5f, 1), new Vector2(0, -14), new Vector2(320, 12));
             const float jw = 60f, jh = 84f, jg = 5f;
             float jx0 = -((RunState.MaxJokers - 1) * (jw + jg)) / 2f;
@@ -932,14 +936,14 @@ namespace Mahjong
         // ================================================================ how to play
         void ShowRules()
         {
-            var card = OpenOverlay(new Vector2(800, 360), "panel_ink");
+            var card = OpenOverlay(new Vector2(756, 372), "panel_ink");
             T(card, "HOW TO PLAY", TileArt.CinzelBold, 20, GoldTitle, new Vector2(0.5f, 1), new Vector2(0, -26), new Vector2(300, 28));
-            var leftCol = R("Melds", card, new Vector2(0, 1), new Vector2(206, -190), new Vector2(380, 300));
-            T(leftCol, "MELDS  (Chips x Mult)", TileArt.InterBold, 10, Gold, new Vector2(0.5f, 1), new Vector2(0, -8), new Vector2(360, 14));
+            var leftCol = R("Melds", card, new Vector2(0, 1), new Vector2(194, -190), new Vector2(356, 300));
+            T(leftCol, "MELDS  (Chips x Mult)", TileArt.InterBold, 10, Gold, new Vector2(0.5f, 1), new Vector2(0, -8), new Vector2(340, 14));
             int[][] examples = { new[] { 13, 13 }, new[] { 2, 3, 4 }, new[] { 27, 28, 29 }, new[] { 31, 32, 33 } };
             for (int m = 0; m < 4; m++)
             {
-                var row = R("Meld" + m, leftCol, new Vector2(0.5f, 1), new Vector2(0, -44 - m * 50), new Vector2(370, 44));
+                var row = R("Meld" + m, leftCol, new Vector2(0.5f, 1), new Vector2(0, -44 - m * 50), new Vector2(348, 44));
                 Sp(row, "inset");
                 for (int k = 0; k < examples[m].Length; k++)
                 {
@@ -947,27 +951,27 @@ namespace Mahjong
                     var im = ti.gameObject.AddComponent<Image>(); im.sprite = TileArt.Face(examples[m][k]); im.preserveAspect = true; im.raycastTarget = false;
                 }
                 var meld = (Meld)m;
-                T(row, RunState.MeldNames[m] + "  <size=10>LV " + run.MeldLevel[m] + "</size>", TileArt.CinzelBold, 13, MeldCol[m], new Vector2(0, 0.5f), new Vector2(170, 8), new Vector2(160, 18), TextAnchor.MiddleLeft);
-                T(row, RunState.MeldDescs[m], TileArt.InterSemi, 10, Muted, new Vector2(0, 0.5f), new Vector2(170, -9), new Vector2(160, 14), TextAnchor.MiddleLeft);
+                T(row, RunState.MeldNames[m] + "  <size=10>LV " + run.MeldLevel[m] + "</size>", TileArt.CinzelBold, 13, MeldCol[m], new Vector2(0, 0.5f), new Vector2(165, 8), new Vector2(150, 18), TextAnchor.MiddleLeft);
+                T(row, RunState.MeldDescs[m], TileArt.InterSemi, 10, Muted, new Vector2(0, 0.5f), new Vector2(165, -9), new Vector2(150, 14), TextAnchor.MiddleLeft);
                 var pr = R("Score", row, new Vector2(1, 0.5f), new Vector2(-38, 0), new Vector2(64, 26));
                 Sp(pr, "pill_dark");
                 T(pr, run.MeldBaseChips(meld) + " x " + run.MeldBaseMult(meld), TileArt.CinzelBold, 11, Ivory, Center, Vector2.zero, new Vector2(62, 20));
             }
-            var rightCol = R("Rules", card, new Vector2(1, 1), new Vector2(-206, -186), new Vector2(380, 300));
+            var rightCol = R("Rules", card, new Vector2(1, 1), new Vector2(-194, -186), new Vector2(356, 300));
             float y = -4;
-            Para(rightCol, "Tap a free tile: it flies into your <b>rack</b>. If it completes a meld with tiles already there, the meld clears and scores. A full rack with no meld ends the run.", ref y, 46);
-            Para(rightCol, "<color=#8fc8ff><b>Chips</b></color> = meld + tile values.  <color=#ff8a6b><b>Mult</b></color> = meld + 1 per tile left waiting.  <b>Pure</b> (rack all one suit) x2.  <b>Chain</b> (melds back-to-back) x2, x3...", ref y, 46);
-            Para(rightCol, "Each hand has limited <b>draws</b> and 3 <b>discards</b>. Reach the target before the draws run out; unused draws pay gold.", ref y, 32);
-            Para(rightCol, "<color=#f5d06b><b>Jokers</b></color> fire in order after each meld. <color=#5fe0a0>Jade</color>, <color=#ff8a5b>Ember</color>, <color=#ffd24a>Gold</color> tiles add bonuses, and so do special <b>rack slots</b> you buy. <color=#ff9fc6>Talismans</color> are one-use tricks.", ref y, 46);
-            Para(rightCol, "Every third hand is a <color=#ff8a6b><b>Guardian</b></color> with a nasty rule. Beat the North Wind to win.", ref y, 32);
-            Para(rightCol, "<color=#e2b8ff><b>Resonance</b></color>: Jokers that share a tag power each other up. 2 of a tag = II, 3 = III. Tap a pill to see its bonus.", ref y, 32);
-            Btn(card, "GOT IT", "btn_gold", Ink, new Vector2(0.5f, 0), new Vector2(0, 34), new Vector2(180, 44), ShowStarter);
+            Para(rightCol, "Tap a free tile: it flies into your <b>rack</b>. If it completes a meld there, the meld clears and scores. A full rack with no meld ends the run.", ref y, 42);
+            Para(rightCol, "<color=#8fc8ff><b>Chips</b></color> = meld + tile values. <color=#ff8a6b><b>Mult</b></color> = meld + 1 per tile left waiting. <b>Pure</b> (one suit) x2. <b>Chain</b> (melds back-to-back) x2, x3...", ref y, 42);
+            Para(rightCol, "Limited <b>draws</b> and 2 <b>discards</b> per hand. <b>Tip:</b> don't just pair as you go. Hold tiles that have partners, then clear melds back-to-back.", ref y, 42);
+            Para(rightCol, "<color=#f5d06b><b>Jokers</b></color> fire in order after each meld. <color=#5fe0a0>Jade</color>, <color=#ff8a5b>Ember</color>, <color=#ffd24a>Gold</color> tiles and special <b>rack slots</b> add bonuses. <color=#ff9fc6>Talismans</color> are one-use tricks.", ref y, 42);
+            Para(rightCol, "Every third hand is a <color=#ff8a6b><b>Guardian</b></color> with a nasty rule.", ref y, 18);
+            Para(rightCol, "<color=#e2b8ff><b>Resonance</b></color>: Jokers that share a tag power each other up. 2 of a tag = II, 3 = III.", ref y, 30);
+            Btn(card, "GOT IT", "btn_gold", Ink, new Vector2(0.5f, 0), new Vector2(0, 32), new Vector2(180, 42), ShowStarter);
         }
 
         void Para(RectTransform card, string text, ref float y, float h)
         {
-            var t = T(card, text, TileArt.InterSemi, 12, Ivory, new Vector2(0.5f, 1), new Vector2(0, y - h / 2), new Vector2(370, h), TextAnchor.MiddleLeft);
-            t.horizontalOverflow = HorizontalWrapMode.Wrap; t.supportRichText = true; t.lineSpacing = 1.08f;
+            var t = T(card, text, TileArt.InterSemi, 11, Ivory, new Vector2(0.5f, 1), new Vector2(0, y - h / 2), new Vector2(350, h), TextAnchor.MiddleLeft);
+            t.horizontalOverflow = HorizontalWrapMode.Wrap; t.supportRichText = true; t.lineSpacing = 1.05f;
             y -= h + 6;
         }
 
@@ -1556,6 +1560,7 @@ namespace Mahjong
             }
             else JokerArt(card, item.Joker, new Vector2(0, size.y / 2f - 62), 42f, RarityCol[(int)RunState.Def(item.Joker).Rarity]);
             var nt = T(card, name, TileArt.CinzelBold, 13, Ivory, new Vector2(0.5f, 1), new Vector2(0, -102), new Vector2(size.x - 10, 20));
+            nt.horizontalOverflow = HorizontalWrapMode.Wrap; nt.resizeTextForBestFit = true; nt.resizeTextMinSize = 8; nt.resizeTextMaxSize = 13;
             nt.resizeTextForBestFit = true; nt.resizeTextMinSize = 8; nt.resizeTextMaxSize = 13;
             var dt = T(card, desc, TileArt.InterSemi, 9.5f, Ivory, new Vector2(0.5f, 1), new Vector2(0, -126), new Vector2(size.x - 12, 34));
             dt.horizontalOverflow = HorizontalWrapMode.Wrap;

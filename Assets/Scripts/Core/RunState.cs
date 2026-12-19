@@ -289,10 +289,10 @@ namespace Mahjong
 
         public static double TargetFactor(int round) => TargetFactors[Math.Min(round, TargetFactors.Length) - 1] * Math.Pow(1.45, Math.Max(0, round - TargetFactors.Length));
 
-        // v0.6 (limited draws): a careful bot without Jokers scores ~0.6 board-chip units per hand, so these targets let
-        // it win hand 1-2, flip a coin on the first Guardian, and stall in the South Wind; Guardians sit a little lower
-        // because their rule already bites. PROVISIONAL: re-verify with the shopping bot once the Mac is back.
-        static readonly double[] TargetFactors = { 0.43, 0.6, 0.6, 0.85, 1.25, 1.15, 1.8, 2.5, 2.8, 3.8, 5.5, 4.2 };
+        // v0.6 tuning (300-run bot sims, landscape build): a greedy bot that buys the first affordable Joker/rack upgrade
+        // clears hand 1 ~100%, hand 2 ~96%, the first Guardian ~86%, then dies spread across the South/West Winds and wins
+        // ~6% of runs. Without the shop it never gets past round 4. Late targets climb steeply because scaling Jokers do.
+        static readonly double[] TargetFactors = { 0.43, 0.48, 0.45, 1.0, 1.7, 1.6, 3.5, 7, 9, 15, 25, 22 };
 
         public void StartRound(int round)
         {

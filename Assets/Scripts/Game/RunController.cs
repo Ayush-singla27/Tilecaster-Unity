@@ -139,6 +139,39 @@ namespace Mahjong
             meldsSeen.Clear();
             StartRound(1);
             if (PlayerPrefs.GetInt("run_rules_seen5", 0) == 0) { PlayerPrefs.SetInt("run_rules_seen5", 1); PlayerPrefs.Save(); ShowRules(); }
+            else ShowStarter();
+        }
+
+        /// <summary>Run start: pick one of three free dual-tag Jokers. Each is half of two Resonances, so the shop's
+        /// "MAKES ... II" banners show up from the very first Tea House.</summary>
+        void ShowStarter()
+        {
+            if (run == null || run.Jokers.Count > 0 || run.Round != 1 || run.StarterChoices.Count == 0) { CloseOverlay(); return; }
+            var card = OpenOverlay(new Vector2(560, 330), "panel_ink");
+            var face = R("Zhong", card, new Vector2(0.5f, 1), new Vector2(0, 4), new Vector2(40, 52));
+            var fi = face.gameObject.AddComponent<Image>(); fi.sprite = TileArt.Face(31); fi.preserveAspect = true; fi.raycastTarget = false;
+            T(card, "CHOOSE YOUR FIRST JOKER", TileArt.CinzelBold, 20, GoldTitle, new Vector2(0.5f, 1), new Vector2(0, -46), new Vector2(520, 28));
+            var sub = T(card, "On the house. Each carries two tags: own two Jokers with the same tag and they Resonate.", TileArt.InterSemi, 11, Muted, new Vector2(0.5f, 1), new Vector2(0, -68), new Vector2(520, 16));
+            sub.horizontalOverflow = HorizontalWrapMode.Wrap;
+            int n = run.StarterChoices.Count;
+            const float cw = 128f, ch = 172f, gap = 14f;
+            float x0 = -((n - 1) * (cw + gap)) / 2f;
+            for (int i = 0; i < n; i++)
+            {
+                var id = run.StarterChoices[i];
+                var pos = new Vector2(x0 + i * (cw + gap), -82 - ch / 2f);
+                var c = ItemCard(card, new ShopItem { Joker = id }, pos, new Vector2(cw, ch), new Vector2(0.5f, 1));
+                Action pick = () =>
+                {
+                    run.ChooseStarter(id);
+                    AudioManager.Play(Sfx.Earn, 0f);
+                    BuildShelf(); RefreshHud();
+                    CloseOverlay();
+                    Say(RunState.Def(id).Name + ". Now find it a partner: look for matching tags in my Tea House.", Mood.Smug, 3.6f, true);
+                };
+                GameUI.Clickable(c, pick);
+                Btn(card, "TAKE", "btn_gold", Ink, new Vector2(0.5f, 1), new Vector2(pos.x, -82 - ch - 22), new Vector2(cw - 10, 34), pick);
+            }
         }
 
         void StartRound(int round)
@@ -928,7 +961,7 @@ namespace Mahjong
             Para(rightCol, "<color=#f5d06b><b>Jokers</b></color> fire in order after each meld. <color=#5fe0a0>Jade</color>, <color=#ff8a5b>Ember</color>, <color=#ffd24a>Gold</color> tiles add bonuses, and so do special <b>rack slots</b> you buy. <color=#ff9fc6>Talismans</color> are one-use tricks.", ref y, 46);
             Para(rightCol, "Every third hand is a <color=#ff8a6b><b>Guardian</b></color> with a nasty rule. Beat the North Wind to win.", ref y, 32);
             Para(rightCol, "<color=#e2b8ff><b>Resonance</b></color>: Jokers that share a tag power each other up. 2 of a tag = II, 3 = III. Tap a pill to see its bonus.", ref y, 32);
-            Btn(card, "GOT IT", "btn_gold", Ink, new Vector2(0.5f, 0), new Vector2(0, 34), new Vector2(180, 44), CloseOverlay);
+            Btn(card, "GOT IT", "btn_gold", Ink, new Vector2(0.5f, 0), new Vector2(0, 34), new Vector2(180, 44), ShowStarter);
         }
 
         void Para(RectTransform card, string text, ref float y, float h)

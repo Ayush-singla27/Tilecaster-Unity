@@ -356,7 +356,24 @@ namespace Mahjong
             guardianOrder.RemoveRange(3, guardianOrder.Count - 3);
             guardianOrder.Add(Guardian.JadeEmperor);
             Talismans.Add((Talisman)rng.Next(6));   // one to start with, to learn on (not Gilded Ink / Thunder Drum)
+            // three dual-tag starters to choose from (Balatro's decks, in miniature): each one is half of two resonances
+            var pool = new List<JokerId>();
+            foreach (var d in AllJokers) if (d.Rarity != Rarity.Rare && TagsOf(d.Id).Length >= 2) pool.Add(d.Id);
+            DealGenerator.Shuffle(pool, rng);
+            var usedTags = new HashSet<string>();
+            foreach (var id in pool)
+            {
+                if (StarterChoices.Count >= 3) break;
+                var tags = TagsOf(id);
+                bool clash = false; foreach (var t in tags) if (usedTags.Contains(t)) clash = true;
+                if (clash) continue;
+                StarterChoices.Add(id); foreach (var t in tags) usedTags.Add(t);
+            }
         }
+
+        /// <summary>The three Jokers offered at the start of a run (pick one, free).</summary>
+        public readonly List<JokerId> StarterChoices = new List<JokerId>();
+        public void ChooseStarter(JokerId id) { if (Jokers.Count == 0 && StarterChoices.Contains(id)) Jokers.Add(new Joker { Id = id }); }
 
         public int Wind => (Round - 1) / HandsPerWind;
         public int Hand => (Round - 1) % HandsPerWind;       // 0, 1, 2 (= Guardian)
@@ -877,7 +894,9 @@ namespace Mahjong
             var taken = new HashSet<JokerId>();
             for (int i = 0; i < 2; i++)
             {
-                var pick = RandomJoker(taken);
+                // the first offer leans toward your build: 60% of the time it shares a tag with a Joker you own
+                var pick = i == 0 && Jokers.Count > 0 && rng.Next(100) < 60 ? RandomJoker(taken, true) : null;
+                if (!pick.HasValue) pick = RandomJoker(taken);
                 if (pick.HasValue) { taken.Add(pick.Value); Shop.Add(new ShopItem { Joker = pick.Value, Edition = RollEdition() }); }
             }
             if (rng.Next(2) == 0)
@@ -904,6 +923,21 @@ namespace Mahjong
         {
             int roll = rng.Next(100);
             return roll < 2 ? Edition.Poly : roll < 7 ? Edition.Holo : roll < 15 ? Edition.Foil : Edition.None;
+        }
+
+        bool SharesTag(JokerId id)
+        {
+            foreach (var t in TagsOf(id)) if (t != "WILD" && TagCount(t) > 0) return true;
+            return id == JokerId.Mirror;
+        }
+
+        JokerId? RandomJoker(HashSet<JokerId> exclude, bool matching)
+        {
+            var pool = new List<JokerId>();
+            foreach (var d in AllJokers)
+                if (!exclude.Contains(d.Id) && (d.Stackable || !Has(d.Id)) && SharesTag(d.Id))
+                    for (int w = 0; w < (d.Rarity == Rarity.Common ? 6 : d.Rarity == Rarity.Uncommon ? 3 : 1); w++) pool.Add(d.Id);
+            return pool.Count > 0 ? pool[rng.Next(pool.Count)] : (JokerId?)null;
         }
 
         JokerId? RandomJoker(HashSet<JokerId> exclude)
